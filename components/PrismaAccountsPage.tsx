@@ -1,0 +1,27 @@
+import prisma from "@/lib/prisma";
+import { requireStaff } from "@/lib/session";
+import AccountsManager from "@/components/AccountsManager";
+
+export default async function PrismaAccountsPage({ role }: { role: "admin" | "super_admin" }) {
+  const user = await requireStaff([role]);
+  const users = await prisma.user.findMany({
+    where: role === "admin" ? { role: { in: ["SISWA", "GURU"] } } : {},
+    select: { id: true, nama: true, email: true, role: true, status: true, createdAt: true },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+  });
+  return (
+    <main className="p-6 md:p-8">
+      <h1 className="mb-1 text-2xl font-semibold">{role === "admin" ? "Kelola Akun Siswa & Guru" : "Kelola Semua Akun"}</h1>
+      <p className="mb-6 text-gray-500">
+        {role === "admin"
+          ? "Admin hanya dapat mengelola akun Siswa dan Guru."
+          : "Super Admin dapat mengelola seluruh role; penghapusan akun dinonaktifkan agar riwayat belajar tetap terjaga."}
+      </p>
+      <AccountsManager
+        initialUsers={users.map((account) => ({ ...account, createdAt: account.createdAt.toISOString() }))}
+        allowPrivilegedRoles={role === "super_admin"}
+      />
+      <p className="mt-4 text-xs text-gray-500">Akun yang sedang login: {user.nama}</p>
+    </main>
+  );
+}

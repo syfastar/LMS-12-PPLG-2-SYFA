@@ -1,0 +1,69 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { canManageAccountRole, canManageLearningContent, canManageSchoolStructure } from "../lib/permissions";
+import { homePathForRole } from "../lib/rolePaths";
+import { loginGroupForRole } from "../lib/loginRoles";
+import { isMissingTableError } from "../lib/db";
+
+test("Super Admin dapat mengelola seluruh role akun", () => {
+  for (const role of ["ADMIN", "SUPER_ADMIN", "KEPSEK", "KURIKULUM", "GURU", "SISWA"]) {
+    assert.equal(canManageAccountRole("super_admin", role), true);
+  }
+});
+
+test("Admin hanya dapat mengelola akun Siswa dan Guru", () => {
+  assert.equal(canManageAccountRole("admin", "SISWA"), true);
+  assert.equal(canManageAccountRole("admin", "GURU"), true);
+  assert.equal(canManageAccountRole("admin", "SUPER_ADMIN"), false);
+  assert.equal(canManageAccountRole("admin", "ADMIN"), false);
+});
+
+test("Kepsek dan Kurikulum tidak mendapat hak mutasi operasional", () => {
+  for (const role of ["kepsek", "kurikulum", "guru", "siswa"]) {
+    assert.equal(canManageSchoolStructure(role), false);
+  }
+  assert.equal(canManageSchoolStructure("admin"), true);
+  assert.equal(canManageSchoolStructure("super_admin"), true);
+});
+
+test("Pengelolaan materi/tugas/asesmen hanya untuk Admin, Super Admin, dan Guru", () => {
+  assert.equal(canManageLearningContent("admin"), true);
+  assert.equal(canManageLearningContent("super_admin"), true);
+  assert.equal(canManageLearningContent("guru"), true);
+  assert.equal(canManageLearningContent("kepsek"), false);
+  assert.equal(canManageLearningContent("kurikulum"), false);
+  assert.equal(canManageLearningContent("siswa"), false);
+});
+
+test("Setiap role staff masuk ke portal masing-masing", () => {
+  assert.equal(homePathForRole("ADMIN"), "/admin/dashboard");
+  assert.equal(homePathForRole("SUPER_ADMIN"), "/super-admin/dashboard");
+  assert.equal(homePathForRole("KEPSEK"), "/kepsek/dashboard");
+  assert.equal(homePathForRole("KURIKULUM"), "/kurikulum/dashboard");
+  assert.equal(homePathForRole("GURU"), "/guru/dashboard");
+  assert.equal(homePathForRole("unknown"), "/login");
+});
+
+test("Pilihan Admin mencakup empat role administrasi", () => {
+  for (const role of ["ADMIN", "SUPER_ADMIN", "KEPSEK", "KURIKULUM"]) {
+    assert.equal(loginGroupForRole(role), "admin");
+  }
+  assert.equal(loginGroupForRole("GURU"), "guru");
+  assert.equal(loginGroupForRole("SISWA"), "siswa");
+  assert.equal(loginGroupForRole("unknown"), null);
+});
+
+test("Login dapat membedakan tabel legacy yang tidak tersedia dari error database lain", () => {
+  assert.equal(isMissingTableError({
+    code: "ER_NO_SUCH_TABLE",
+    sqlMessage: "Table 'lumina.staff' doesn't exist",
+  }, "staff"), true);
+  assert.equal(isMissingTableError({
+    code: "ECONNREFUSED",
+    sqlMessage: "Connection refused",
+  }, "staff"), false);
+  assert.equal(isMissingTableError({
+    code: "ER_NO_SUCH_TABLE",
+    sqlMessage: "Table 'lumina.other' doesn't exist",
+  }, "staff"), false);
+});

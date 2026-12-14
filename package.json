@@ -1,0 +1,43 @@
+{
+  "name": "lumina",
+  "version": "2.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/permissions.test.ts",
+    "prisma:generate": "tsx scripts/prisma-command.ts generate",
+    "prisma:validate": "tsx scripts/prisma-command.ts validate",
+    "db:migrate:dev": "tsx scripts/prisma-command.ts migrate dev",
+    "db:migrate:deploy": "tsx scripts/prisma-command.ts migrate deploy",
+    "db:status": "tsx scripts/prisma-command.ts migrate status",
+    "db:studio": "tsx scripts/prisma-command.ts studio",
+    "db:bootstrap-super-admin": "tsx scripts/bootstrap-super-admin.ts",
+    "db:bootstrap-accounts": "tsx scripts/bootstrap-accounts.ts",
+    "db:setup": "node scripts/setup-db.js",
+    "db:setup:schema": "node scripts/setup-db.js --no-seed",
+    "db:reset": "node scripts/setup-db.js --reset",
+    "seed": "node scripts/setup-db.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "mysql2": "^3.11.0",
+    "next": "^16.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.19",
+    "dotenv": "^16.4.5",
+    "postcss": "^8.4.39",
+    "prisma": "^6.19.3",
+    "tailwindcss": "^3.4.6",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}

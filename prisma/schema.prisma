@@ -1,0 +1,451 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SUPER_ADMIN
+  KEPSEK
+  KURIKULUM
+  GURU
+  SISWA
+}
+
+enum TipeAsesmen {
+  KUIS
+  UJIAN
+}
+
+enum StatusAsesmen {
+  PROSES
+  SELESAI
+}
+
+enum TipeSoal {
+  PILIHAN_GANDA
+  CHECKBOX
+  ESSAY
+}
+
+enum StatusLaporan {
+  PENDING
+  DITERIMA
+  DITOLAK
+}
+
+enum StatusAkun {
+  AKTIF
+  NONAKTIF
+}
+
+model User {
+  id                String     @id @default(cuid())
+  email             String     @unique
+  password          String
+  passwordSementara Boolean    @default(true)
+  role              Role
+  nama              String
+  nik               String?    @unique
+  nis               String?    @unique
+  jenisKelamin      String?
+  tanggalLahir      DateTime?
+  fotoProfil        String?
+  deskripsi         String?    @db.Text
+  status            StatusAkun @default(AKTIF)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  kelasReferensiId String?
+  kelasReferensi   KelasReferensi? @relation(fields: [kelasReferensiId], references: [id], onDelete: Restrict)
+
+  kelasSiswa       KelasSiswa[]
+  kelasGuruMapel   KelasGuruMapel[]
+  materiDibuat     Materi[]               @relation("MateriPembuat")
+  asesmenDibuat    Asesmen[]              @relation("AsesmenPembuat")
+  pengumumanDibuat Pengumuman[]           @relation("PengumumanPembuat")
+  tugasDibuat      Tugas[]                @relation("TugasPembuat")
+  tugasSubmission  TugasSubmission[]      @relation("TugasSubmissionActor")
+  submission       Submission[]           @relation("SubmissionActor")
+  materiAccess     SiswaMateriAccess[]
+  tugasAccess      SiswaTugasAccess[]
+  asesmenAccess    SiswaAsesmenAccess[]
+  laporanReset     LaporanResetPassword[]
+  loginAktivitas   LoginAktivitas[]
+
+  @@index([role, status])
+  @@index([kelasReferensiId])
+}
+
+model LoginAktivitas {
+  id        String   @id @default(cuid())
+  userId    String
+  tanggal   DateTime @db.Date
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tanggal])
+  @@index([tanggal])
+}
+
+model Jurusan {
+  id             String           @id @default(cuid())
+  nama           String           @unique
+  kelasReferensi KelasReferensi[]
+}
+
+model KelasReferensi {
+  id        String   @id @default(cuid())
+  label     String   @unique
+  jenjang   String
+  tingkat   Int?
+  rombel    String?
+  jurusanId String?
+  jurusan   Jurusan? @relation(fields: [jurusanId], references: [id], onDelete: Restrict)
+  siswa     User[]
+  kelas     Kelas?
+
+  @@index([jurusanId, tingkat, rombel])
+}
+
+model Kelas {
+  id               String   @id @default(cuid())
+  judul            String
+  deskripsi        String?  @db.Text
+  kelasReferensiId String?  @unique
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  kelasReferensi KelasReferensi?  @relation(fields: [kelasReferensiId], references: [id], onDelete: Restrict)
+  siswa          KelasSiswa[]
+  guruMapel      KelasGuruMapel[]
+  pengumuman     Pengumuman[]
+  asesmenKelas   AsesmenKelas[]
+  materiKelas    MateriKelas[]
+  tugasKelas     TugasKelas[]
+}
+
+model KelasSiswa {
+  id       String   @id @default(cuid())
+  kelasId  String
+  siswaId  String
+  joinedAt DateTime @default(now())
+  kelas    Kelas    @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+  siswa    User     @relation(fields: [siswaId], references: [id], onDelete: Restrict)
+
+  @@unique([kelasId, siswaId])
+  @@index([siswaId])
+}
+
+model Mapel {
+  id             String           @id @default(cuid())
+  nama           String           @unique
+  kelasGuruMapel KelasGuruMapel[]
+  asesmen        Asesmen[]
+  tugas          Tugas[]
+  materi         Materi[]
+}
+
+model KelasGuruMapel {
+  id      String @id @default(cuid())
+  kelasId String
+  guruId  String
+  mapelId String
+  kelas   Kelas  @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+  guru    User   @relation(fields: [guruId], references: [id], onDelete: Restrict)
+  mapel   Mapel  @relation(fields: [mapelId], references: [id], onDelete: Restrict)
+
+  @@unique([kelasId, guruId, mapelId])
+  @@index([guruId])
+  @@index([mapelId])
+}
+
+model Pengumuman {
+  id        String     @id @default(cuid())
+  kelasId   String
+  authorId  String
+  isi       String     @db.Text
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  kelas     Kelas      @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+  author    User       @relation("PengumumanPembuat", fields: [authorId], references: [id], onDelete: Restrict)
+  lampiran  Lampiran[]
+
+  @@index([kelasId, createdAt])
+}
+
+model Lampiran {
+  id           String     @id @default(cuid())
+  pengumumanId String
+  tipe         String
+  url          String     @db.VarChar(1000)
+  judul        String?
+  thumbnail    String?    @db.VarChar(1000)
+  pengumuman   Pengumuman @relation(fields: [pengumumanId], references: [id], onDelete: Cascade)
+}
+
+model Materi {
+  id          String              @id @default(cuid())
+  guruId      String
+  accessToken String              @unique
+  judul       String
+  tipe        String
+  url         String              @db.VarChar(1000)
+  deskripsi   String?             @db.Text
+  mapelId     String?
+  createdAt   DateTime            @default(now())
+  guru        User                @relation("MateriPembuat", fields: [guruId], references: [id], onDelete: Restrict)
+  mapel       Mapel?              @relation(fields: [mapelId], references: [id], onDelete: Restrict)
+  kelasTujuan MateriKelas[]
+  siswaAccess SiswaMateriAccess[]
+
+  @@index([mapelId])
+  @@index([guruId, createdAt])
+}
+
+model MateriKelas {
+  id       String @id @default(cuid())
+  materiId String
+  kelasId  String
+  materi   Materi @relation(fields: [materiId], references: [id], onDelete: Cascade)
+  kelas    Kelas  @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+
+  @@unique([materiId, kelasId])
+  @@index([kelasId])
+}
+
+model SiswaMateriAccess {
+  id        String   @id @default(cuid())
+  siswaId   String
+  materiId  String
+  createdAt DateTime @default(now())
+  siswa     User     @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+  materi    Materi   @relation(fields: [materiId], references: [id], onDelete: Cascade)
+
+  @@unique([siswaId, materiId])
+  @@index([materiId])
+}
+
+model Tugas {
+  id                      String             @id @default(cuid())
+  guruId                  String
+  accessToken             String             @unique
+  judul                   String
+  isi                     String?            @db.Text
+  mapelId                 String?
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+  publishedAt             DateTime?
+  deadlineAt              DateTime?
+  deadlineDurationMinutes Int?
+  guru                    User               @relation("TugasPembuat", fields: [guruId], references: [id], onDelete: Restrict)
+  mapel                   Mapel?             @relation(fields: [mapelId], references: [id], onDelete: Restrict)
+  lampiran                LampiranTugas[]
+  kelasTujuan             TugasKelas[]
+  submission              TugasSubmission[]
+  siswaAccess             SiswaTugasAccess[]
+
+  @@index([guruId, publishedAt])
+  @@index([mapelId])
+}
+
+model LampiranTugas {
+  id        String  @id @default(cuid())
+  tugasId   String
+  tipe      String
+  url       String  @db.VarChar(1000)
+  judul     String?
+  thumbnail String? @db.VarChar(1000)
+  tugas     Tugas   @relation(fields: [tugasId], references: [id], onDelete: Cascade)
+}
+
+model TugasKelas {
+  id      String @id @default(cuid())
+  tugasId String
+  kelasId String
+  tugas   Tugas  @relation(fields: [tugasId], references: [id], onDelete: Cascade)
+  kelas   Kelas  @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+
+  @@unique([tugasId, kelasId])
+  @@index([kelasId])
+}
+
+model SiswaTugasAccess {
+  id        String   @id @default(cuid())
+  siswaId   String
+  tugasId   String
+  createdAt DateTime @default(now())
+  siswa     User     @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+  tugas     Tugas    @relation(fields: [tugasId], references: [id], onDelete: Cascade)
+
+  @@unique([siswaId, tugasId])
+  @@index([tugasId])
+}
+
+model TugasSubmission {
+  id          String                    @id @default(cuid())
+  tugasId     String
+  actorId     String
+  status      String                    @default("BELUM")
+  jawabanText String?                   @db.Text
+  nilai       Float?
+  submittedAt DateTime?
+  tugas       Tugas                     @relation(fields: [tugasId], references: [id], onDelete: Restrict)
+  actor       User                      @relation("TugasSubmissionActor", fields: [actorId], references: [id], onDelete: Restrict)
+  lampiran    LampiranTugasSubmission[]
+
+  @@unique([tugasId, actorId])
+  @@index([actorId, status])
+}
+
+model LampiranTugasSubmission {
+  id           String          @id @default(cuid())
+  submissionId String
+  tipe         String
+  url          String          @db.VarChar(1000)
+  judul        String?
+  thumbnail    String?         @db.VarChar(1000)
+  submission   TugasSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+model Asesmen {
+  id                      String               @id @default(cuid())
+  guruId                  String
+  accessToken             String               @unique
+  judul                   String
+  tipe                    TipeAsesmen
+  mapelId                 String?
+  durasiMenit             Int?
+  deskripsi               String?              @db.Text
+  status                  StatusAsesmen        @default(PROSES)
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+  publishedAt             DateTime?
+  deadlineAt              DateTime?
+  deadlineDurationMinutes Int?
+  guru                    User                 @relation("AsesmenPembuat", fields: [guruId], references: [id], onDelete: Restrict)
+  mapel                   Mapel?               @relation(fields: [mapelId], references: [id], onDelete: Restrict)
+  kelasTujuan             AsesmenKelas[]
+  soal                    Soal[]
+  submission              Submission[]
+  siswaAccess             SiswaAsesmenAccess[]
+
+  @@index([guruId, status, publishedAt])
+  @@index([mapelId])
+}
+
+model SiswaAsesmenAccess {
+  id        String   @id @default(cuid())
+  siswaId   String
+  asesmenId String
+  createdAt DateTime @default(now())
+  siswa     User     @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+  asesmen   Asesmen  @relation(fields: [asesmenId], references: [id], onDelete: Cascade)
+
+  @@unique([siswaId, asesmenId])
+  @@index([asesmenId])
+}
+
+model AsesmenKelas {
+  id        String  @id @default(cuid())
+  asesmenId String
+  kelasId   String
+  asesmen   Asesmen @relation(fields: [asesmenId], references: [id], onDelete: Cascade)
+  kelas     Kelas   @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+
+  @@unique([asesmenId, kelasId])
+  @@index([kelasId])
+}
+
+model Soal {
+  id         String         @id @default(cuid())
+  asesmenId  String
+  urutan     Int
+  tipe       TipeSoal
+  pertanyaan String         @db.Text
+  gambar     String?        @db.VarChar(1000)
+  asesmen    Asesmen        @relation(fields: [asesmenId], references: [id], onDelete: Cascade)
+  opsi       OpsiJawaban[]
+  jawaban    JawabanSiswa[]
+
+  @@index([asesmenId, urutan])
+}
+
+model OpsiJawaban {
+  id          String        @id @default(cuid())
+  soalId      String
+  teks        String        @db.Text
+  isBenar     Boolean       @default(false)
+  urutan      Int
+  soal        Soal          @relation(fields: [soalId], references: [id], onDelete: Cascade)
+  jawabanOpsi JawabanOpsi[]
+
+  @@index([soalId, urutan])
+}
+
+model Submission {
+  id             String         @id @default(cuid())
+  asesmenId      String
+  actorId        String
+  status         String         @default("BELUM")
+  submittedAt    DateTime?
+  nilaiAkhir     Float?
+  jumlahBenar    Int?
+  jumlahSoal     Int?
+  mulaiPada      DateTime       @default(now())
+  soalOrder      String?        @db.Text
+  jawabanDraft  String?        @db.Text
+  tabSwitchCount Int            @default(0)
+  asesmen        Asesmen        @relation(fields: [asesmenId], references: [id], onDelete: Restrict)
+  actor          User           @relation("SubmissionActor", fields: [actorId], references: [id], onDelete: Restrict)
+  jawaban        JawabanSiswa[]
+
+  @@unique([asesmenId, actorId])
+  @@index([actorId, status])
+}
+
+model JawabanSiswa {
+  id           String        @id @default(cuid())
+  submissionId String
+  soalId       String
+  jawabanEssay String?       @db.Text
+  nilaiSoal    Float?
+  raguRagu     Boolean       @default(false)
+  submission   Submission    @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  soal         Soal          @relation(fields: [soalId], references: [id], onDelete: Restrict)
+  opsiDipilih  JawabanOpsi[]
+
+  @@unique([submissionId, soalId])
+  @@index([soalId])
+}
+
+model JawabanOpsi {
+  id             String       @id @default(cuid())
+  jawabanSiswaId String
+  opsiJawabanId  String
+  jawabanSiswa   JawabanSiswa @relation(fields: [jawabanSiswaId], references: [id], onDelete: Cascade)
+  opsiJawaban    OpsiJawaban  @relation(fields: [opsiJawabanId], references: [id], onDelete: Restrict)
+
+  @@unique([jawabanSiswaId, opsiJawabanId])
+}
+
+model LaporanResetPassword {
+  id           String        @id @default(cuid())
+  userId       String
+  email        String
+  alasan       String        @db.Text
+  status       StatusLaporan @default(PENDING)
+  otpHash      String?
+  otpExpiredAt DateTime?
+  otpVerified  Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
