@@ -12,25 +12,23 @@ require("dotenv").config({ path: ".env.local" });
 require("dotenv").config({ path: ".env" });
 const mysql = require("mysql2/promise");
 
+const databaseUrl = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL) : null;
+const host = process.env.DB_HOST || databaseUrl?.hostname || "127.0.0.1";
+const usesTiDBCloud = host.endsWith(".tidbcloud.com");
 const cfg = {
-  host: process.env.DB_HOST || "127.0.0.1",
-  port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || "root",
-  password: process.env.DB_PASSWORD || "",
-  database: process.env.DB_NAME || "lumina",
+  host,
+  port: Number(process.env.DB_PORT || databaseUrl?.port || 3306),
+  user: process.env.DB_USER || (databaseUrl ? decodeURIComponent(databaseUrl.username) : "root"),
+  password: process.env.DB_PASSWORD || (databaseUrl ? decodeURIComponent(databaseUrl.password) : ""),
+  database: process.env.DB_NAME || databaseUrl?.pathname.slice(1) || "lumina",
   ssl:
-    process.env.DB_SSL === "true"
+    process.env.DB_SSL === "true" || usesTiDBCloud
       ? { minVersion: "TLSv1.2", rejectUnauthorized: process.env.DB_SSL_STRICT !== "false" }
       : undefined,
 };
 
 async function main() {
   const reset = process.argv.includes("--reset");
-  const noSeed = process.argv.includes("--no-seed");
-
-  if (reset && noSeed) {
-    throw new Error("--reset dan --no-seed tidak dapat digunakan bersamaan.");
-  }
 
   // 1) Coba buat database kalau belum ada (di hosting cloud biasanya sudah ada / tidak diizinkan -> dilewati)
   try {
@@ -76,9 +74,7 @@ async function main() {
   console.log("Tabel siap.");
 
   const [cnt] = await conn.query("SELECT COUNT(*) AS n FROM staff");
-  if (noSeed) {
-    console.log("Seed dilewati (--no-seed).");
-  } else if (reset || cnt[0].n === 0) {
+  if (reset || cnt[0].n === 0) {
     await conn.query(fs.readFileSync(path.join(__dirname, "../database/seed.sql"), "utf8"));
     console.log("Data contoh + akun demo dimasukkan.");
     console.log("  Siswa: NIS 2024001 / siswa123");

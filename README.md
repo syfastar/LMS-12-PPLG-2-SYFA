@@ -62,9 +62,11 @@ jalankan `npm run db:bootstrap-super-admin`.
    | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | nilai koneksi TiDB |
    | `DB_SSL` | `true` |
 
-3. Buat tabel legacy tanpa memasukkan akun demo: `npm run db:setup:schema`.
-   Lalu buat tabel Prisma: `npm run db:migrate:deploy`. Jangan jalankan `db:reset`
-   pada database production.
+3. Pastikan schema `lumina` sudah dibuat di TiDB, lalu jalankan
+   `npm run db:migrate:deploy`. Deployment ini memakai tabel Prisma. Jangan jalankan
+   `db:setup:schema` atau `db:reset` di database production: skema legacy memakai nama
+   tabel yang bertabrakan dengan model Prisma pada MySQL/TiDB yang tidak membedakan
+   kapitalisasi.
 4. Siapkan akun staf dengan `npm run db:bootstrap-accounts` saat koneksi lokal
    diarahkan ke TiDB. Simpan password acak dari terminal secara aman.
 5. Buat repository GitHub bernama `LMS-12-PPLG-2-SYFA`, lalu push kode. Pastikan

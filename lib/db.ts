@@ -1,4 +1,5 @@
 import mysql from "mysql2/promise";
+import "./prismaEnv";
 
 /**
  * Koneksi MySQL (pool) yang di-cache di globalThis supaya:
@@ -9,14 +10,17 @@ import mysql from "mysql2/promise";
  *   DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME, DB_SSL
  */
 export function getDbConfig() {
+  const databaseUrl = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL) : null;
+  const host = process.env.DB_HOST || databaseUrl?.hostname || "127.0.0.1";
+  const usesTiDBCloud = host.endsWith(".tidbcloud.com");
   return {
-    host: process.env.DB_HOST || "127.0.0.1",
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || "root",
-    password: process.env.DB_PASSWORD || "", // Laragon default: kosong
-    database: process.env.DB_NAME || "lumina",
+    host,
+    port: Number(process.env.DB_PORT || databaseUrl?.port || 3306),
+    user: process.env.DB_USER || (databaseUrl ? decodeURIComponent(databaseUrl.username) : "root"),
+    password: process.env.DB_PASSWORD || (databaseUrl ? decodeURIComponent(databaseUrl.password) : ""),
+    database: process.env.DB_NAME || databaseUrl?.pathname.slice(1) || "lumina",
     ssl:
-      process.env.DB_SSL === "true"
+      process.env.DB_SSL === "true" || usesTiDBCloud
         ? { minVersion: "TLSv1.2", rejectUnauthorized: process.env.DB_SSL_STRICT !== "false" }
         : undefined,
   };
