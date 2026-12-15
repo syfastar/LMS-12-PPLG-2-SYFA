@@ -20,12 +20,12 @@ CREATE TABLE IF NOT EXISTS siswa (
 CREATE TABLE IF NOT EXISTS staff (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   nama VARCHAR(150) NOT NULL,
-  username VARCHAR(50) NOT NULL,
+  nip VARCHAR(50) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
   role ENUM('admin','guru') NOT NULL DEFAULT 'guru',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_staff_username (username)
+  UNIQUE KEY uq_staff_nip (nip)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- File upload (materi & lampiran tugas) disimpan di database agar jalan di Vercel tanpa storage tambahan.

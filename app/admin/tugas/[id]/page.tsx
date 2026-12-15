@@ -1,10 +1,7 @@
-import { requireStaff } from "@/lib/session";
-import StaffTaskDetailPage from "@/components/StaffTaskDetailPage";
+import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminTaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaff(["admin"]);
-  const { id } = await params;
-  return <StaffTaskDetailPage id={id} />;
+export default function AdminTaskDetailPage() {
+  notFound();
 }

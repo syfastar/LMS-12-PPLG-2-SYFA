@@ -19,7 +19,7 @@ export async function authorizeResource(key) {
 
 export function handleError(err) {
   if (err?.code === "ER_DUP_ENTRY") {
-    return json({ error: "Data sudah ada (NIS / username tidak boleh sama)." }, 409);
+    return json({ error: "NIS atau NIP sudah digunakan." }, 409);
   }
   if (err?.code === "ER_ROW_IS_REFERENCED_2" || err?.code === "ER_ROW_IS_REFERENCED") {
     return json({ error: "Data masih dipakai oleh data lain, tidak bisa dihapus." }, 409);

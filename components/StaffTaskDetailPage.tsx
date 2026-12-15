@@ -19,7 +19,7 @@ export default async function StaffTaskDetailPage({ id }: { id: string }) {
   });
   if (!task) notFound();
   if (user.role === "guru" && task.guruId !== user.id) notFound();
-  if (!["admin", "super_admin", "guru", "kepsek", "kurikulum"].includes(user.role)) notFound();
+  if (!["super_admin", "guru", "kepsek", "kurikulum"].includes(user.role)) notFound();
 
   const mySubmission = task.submission.find((item) => item.actorId === user.id);
   const mappedSubmissions = task.submission.map((item) => ({
@@ -41,7 +41,7 @@ export default async function StaffTaskDetailPage({ id }: { id: string }) {
       <Topbar section="Detail Tugas" siswa={user} roleLabel={user.role.replace("_", " ")} />
       <main className="p-6 md:p-8">
         <PrismaTaskDetail taskId={task.id} title={task.judul} description={task.isi}
-          canAttempt={user.role === "admin" || user.role === "super_admin"}
+          canAttempt={user.role === "super_admin"}
           actorRole={user.role.toUpperCase()}
           submitUrl={`${user.role === "super_admin" ? "/api/super-admin" : "/api/admin"}/tugas/${task.id}/submit`}
           existingSubmission={existing} submissions={mappedSubmissions} />

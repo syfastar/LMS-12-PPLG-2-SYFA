@@ -32,7 +32,7 @@ export async function POST(request) {
   const accountType = typeof body.accountType === "string" ? body.accountType : "";
 
   if (!identifier || !password) {
-    return NextResponse.json({ error: "NIS/username dan password wajib diisi." }, { status: 400 });
+    return NextResponse.json({ error: "NIS, NIP/email, atau akun admin dan password wajib diisi." }, { status: 400 });
   }
   if (!loginGroups.has(accountType as LoginGroup)) {
     return NextResponse.json({ error: "Pilih jenis akun yang valid." }, { status: 400 });
@@ -40,7 +40,7 @@ export async function POST(request) {
 
   try {
     const staff = await queryLegacyAccount(
-      "SELECT id, password_hash, role FROM staff WHERE username = ? LIMIT 1",
+      "SELECT id, password_hash, role FROM staff WHERE nip = ? LIMIT 1",
       identifier,
       "staff",
     );
@@ -56,6 +56,7 @@ export async function POST(request) {
           { email: normalizedIdentifier },
           ...(normalizedIdentifier.includes("@") ? [] : [{ email: `${normalizedIdentifier}@lumina.local` }]),
           { nis: identifier },
+          { nip: identifier },
         ],
       },
       select: { id: true, password: true, role: true, status: true },
@@ -91,7 +92,7 @@ export async function POST(request) {
       id = account.id;
       redirect = homePathForRole(account.role);
     } else {
-      return NextResponse.json({ error: "NIS/username atau password salah." }, { status: 401 });
+      return NextResponse.json({ error: "NIS, NIP/email, atau password salah." }, { status: 401 });
     }
 
     const res = NextResponse.json({

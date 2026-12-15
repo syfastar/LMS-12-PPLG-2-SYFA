@@ -1,7 +1,7 @@
 -- Data contoh + akun demo. PERHATIAN: mengosongkan semua tabel dulu.
 --   Siswa : NIS 2024001      / password siswa123
---   Admin : username admin   / password admin123
---   Guru  : username guru    / password guru123
+--   Admin : ID admin        / password admin123
+--   Guru  : NIP 198001001    / password guru123
 -- GANTI PASSWORD ini lewat menu Admin sebelum dipakai sungguhan.
 SET FOREIGN_KEY_CHECKS = 0;
 TRUNCATE TABLE hasil_ujian;
@@ -15,9 +15,9 @@ TRUNCATE TABLE staff;
 TRUNCATE TABLE siswa;
 SET FOREIGN_KEY_CHECKS = 1;
 
-INSERT INTO staff (id, nama, username, password_hash, role) VALUES
+INSERT INTO staff (id, nama, nip, password_hash, role) VALUES
 (1, 'Administrator', 'admin', 'scrypt$2c06ee1d6218cf84f769f77fefd97fba$c38d0b2500bbe1f1bf9fc65fc71d919a3ecef575ca97aef3a76c0f8789c1794f878bd213a0fb43396a22e930b86d8acef0f3c8ae4bbc33bcce40149bc93522a3', 'admin'),
-(2, 'Guru Demo', 'guru', 'scrypt$eb1728fb0f07d4145c4ccfbcb27ca052$08fdee3db94222773b6cf5f621a9f42e0c4a68a99a3c2dbbccf9c878daa23c864c0ca8fd3fc02497008b12ece56ab3f0a6aa035b4d582b5df47acb301d508dd3', 'guru');
+(2, 'Guru Demo', '198001001', 'scrypt$eb1728fb0f07d4145c4ccfbcb27ca052$08fdee3db94222773b6cf5f621a9f42e0c4a68a99a3c2dbbccf9c878daa23c864c0ca8fd3fc02497008b12ece56ab3f0a6aa035b4d582b5df47acb301d508dd3', 'guru');
 
 INSERT INTO siswa (id, nama, nis, kelas, jurusan, status, semester, password_hash) VALUES
 (1, 'Andi Saputra', '2024001', 'X PPLG 1', 'Pengembangan Perangkat Lunak dan Gim', 'Aktif', 'Ganjil 24/25', 'scrypt$c66b8686ea2b5299e824f866d7d456ef$ea9f03672453846495504dda2fecae3ffdefa1eb4f331ef2629e6a99e70ee5bc9b91e1bcd21a5419c885f5c1e191cba0d03b33241c8c321164bc46f75d7b71a6');

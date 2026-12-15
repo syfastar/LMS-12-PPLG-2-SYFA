@@ -9,9 +9,6 @@ const items = [
   { href: "/admin/kelas", label: "Kelas & Struktur" },
   { href: "/admin/mapel", label: "Mata Pelajaran" },
   { href: "/admin/performa", label: "Performa Akademik" },
-  { href: "/admin/materi", label: "Materi" },
-  { href: "/admin/tugas", label: "Tugas" },
-  { href: "/admin/asesmen", label: "Asesmen" },
 ];
 
 export default async function AdminLayout({ children }) {

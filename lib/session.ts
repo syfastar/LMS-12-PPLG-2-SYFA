@@ -48,7 +48,7 @@ export async function loadUser(role: SessionRole, id: number | string) {
         role: true,
         status: true,
         nis: true,
-        nik: true,
+        nip: true,
         kelasReferensi: { select: { label: true, jurusan: { select: { nama: true } } } },
         kelasSiswa: { select: { kelas: { select: { judul: true } } }, take: 1 },
       },
@@ -66,7 +66,7 @@ export async function loadUser(role: SessionRole, id: number | string) {
             jurusan: user.kelasReferensi?.jurusan?.nama || "",
             status: "Aktif",
           }
-        : { username: user.email }),
+        : { nip: user.nip }),
     };
   }
 
@@ -80,7 +80,7 @@ export async function loadUser(role: SessionRole, id: number | string) {
     );
     return s ? { ...s, role: "siswa" } : null;
   }
-  const u = await queryOne("SELECT id, nama, username, role FROM staff WHERE id = ? AND role = ? LIMIT 1", [uid, role]);
+  const u = await queryOne("SELECT id, nama, nip, role FROM staff WHERE id = ? AND role = ? LIMIT 1", [uid, role]);
   return u ? { ...u } : null;
 }
 

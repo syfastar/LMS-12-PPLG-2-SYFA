@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getApiUser();
   if (!user) return NextResponse.json({ error: "Belum login." }, { status: 401 });
-  if (user.role !== "admin" && user.role !== "super_admin") {
+  if (user.role !== "super_admin") {
     return NextResponse.json({ error: "Role ini tidak dapat mengerjakan asesmen dalam mode staf." }, { status: 403 });
   }
   if (typeof user.id !== "string") {

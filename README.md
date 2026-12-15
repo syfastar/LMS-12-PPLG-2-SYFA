@@ -7,7 +7,8 @@ dipertahankan selama migrasi bertahap.
 ## Fitur
 
 **Login** — pilih Admin, Guru, atau Siswa; Admin mencakup Admin, Super Admin, Kepala
-Sekolah, dan Kurikulum. Siswa masuk dengan NIS, staf dengan username/email. Sesi memakai
+Sekolah, dan Kurikulum. Siswa masuk dengan NIS, Guru dengan NIP/email, dan akun admin
+bootstrap dengan username/email. Sesi memakai
 cookie bertanda tangan (HMAC), password di-hash (scrypt).
 
 **Siswa** — Dashboard, Materi (unduh file), Tugas (jawaban teks/link + lampiran file),
@@ -23,6 +24,8 @@ staf bootstrap juga menerima username.
 Portal staff memiliki route dan layout terpisah: `/admin`, `/super-admin`, `/kepsek`,
 `/kurikulum`, dan `/guru`. Login mengarahkan setiap role ke dashboard portalnya dan
 setiap layout membatasi akses ke role yang sesuai.
+Semua portal memiliki header/footer, sidebar responsif, dan tombol tema terang/gelap
+yang menyimpan preferensi di browser.
 
 ## 1. Jalankan di lokal (Laragon)
 
@@ -35,6 +38,9 @@ setiap layout membatasi akses ke role yang sesuai.
    `npm run db:migrate:deploy` untuk tabel Prisma. Perintah migration menambah skema
    Prisma dan tidak menjalankan reset.
 5. `npm run dev` → http://localhost:3000
+
+Jika tabel legacy `staff` lama masih memakai kolom `username`, `db:setup` akan
+mengubah nama kolom itu menjadi `nip` tanpa menghapus nilai atau akun.
 
 Jangan gunakan `db:reset` pada database berisi data. Untuk database lama, backup lebih
 dulu dan tinjau `prisma/migrations/20261214180000_init/migration.sql`; jangan jalankan
@@ -91,8 +97,9 @@ publik, atau GitHub. File environment lokal dikecualikan oleh `.gitignore`.
 
 Menu Kelola Akun menerima impor `.xlsx` atau CSV UTF-8 untuk Siswa dan Guru
 (maksimal 5 MB dan 50 akun per file). Gunakan header `Nama`, `Email`, dan `NIS`
-untuk Siswa, atau `Nama`, `Email`, dan `NIK` untuk Guru. Kolom NIS/NIK sebaiknya
-diformat sebagai teks di spreadsheet agar nol di depan tetap terjaga. Akun baru
+untuk Siswa, atau `Nama`, `Email`, `NIP` untuk Guru. Kolom NIS/NIP sebaiknya
+diformat sebagai teks di spreadsheet agar nol di depan tetap terjaga. NIP wajib untuk
+Guru dan menjadi pengenal login (bukan username/NIK). Akun baru
 mendapat password acak yang hanya ditampilkan setelah impor; unduh dan simpan
 kredensial tersebut dengan aman sebelum meninggalkan halaman.
 

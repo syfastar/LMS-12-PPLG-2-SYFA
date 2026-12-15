@@ -14,7 +14,7 @@ const accountHeaders = {
   nama: ["nama", "nama lengkap", "nama siswa", "nama guru", "name"],
   email: ["email", "email login", "email siswa", "email guru"],
   nis: ["nis", "nomor induk siswa"],
-  nik: ["nik", "nomor induk kependudukan"],
+  nip: ["nip", "nomor induk pegawai", "nomor induk pegawai negeri"],
 };
 
 function isUniqueConstraintError(error: unknown): error is Prisma.PrismaClientKnownRequestError {
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
       nama: string;
       email: string;
       nis: string | null;
-      nik: string | null;
+      nip: string | null;
       password: string;
     }> = [];
     const emailsInFile = new Set<string>();
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
       const nama = row.values.nama || "";
       const email = (row.values.email || "").toLowerCase();
       const nis = roleValue === "SISWA" ? row.values.nis || "" : "";
-      const nik = roleValue === "GURU" ? row.values.nik || "" : "";
+      const nip = roleValue === "GURU" ? row.values.nip || "" : "";
 
       if (!nama || nama.length > 150) {
         issues.push({ row: row.rowNumber, reason: "Nama wajib diisi (maksimal 150 karakter)." });
@@ -72,22 +72,22 @@ export async function POST(request: Request) {
         issues.push({ row: row.rowNumber, reason: "Email tidak valid." });
       } else if (roleValue === "SISWA" && (!nis || nis.length > 191)) {
         issues.push({ row: row.rowNumber, reason: "NIS wajib diisi (maksimal 191 karakter)." });
-      } else if (roleValue === "GURU" && (!nik || nik.length > 191)) {
-        issues.push({ row: row.rowNumber, reason: "NIK wajib diisi (maksimal 191 karakter)." });
+      } else if (roleValue === "GURU" && (!nip || nip.length > 30)) {
+        issues.push({ row: row.rowNumber, reason: "NIP wajib diisi (maksimal 30 karakter)." });
       } else if (emailsInFile.has(email)) {
         issues.push({ row: row.rowNumber, reason: "Email duplikat di dalam file." });
       } else if ((roleValue === "SISWA" && identifiersInFile.has(nis)) ||
-        (roleValue === "GURU" && identifiersInFile.has(nik))) {
-        issues.push({ row: row.rowNumber, reason: `${roleValue === "SISWA" ? "NIS" : "NIK"} duplikat di dalam file.` });
+        (roleValue === "GURU" && identifiersInFile.has(nip))) {
+        issues.push({ row: row.rowNumber, reason: `${roleValue === "SISWA" ? "NIS" : "NIP"} duplikat di dalam file.` });
       } else {
         emailsInFile.add(email);
-        identifiersInFile.add(roleValue === "SISWA" ? nis : nik);
+        identifiersInFile.add(roleValue === "SISWA" ? nis : nip);
         candidates.push({
           rowNumber: row.rowNumber,
           nama,
           email,
           nis: roleValue === "SISWA" ? nis : null,
-          nik: roleValue === "GURU" ? nik : null,
+          nip: roleValue === "GURU" ? nip : null,
           password: `L${randomBytes(18).toString("base64url")}`,
         });
       }
@@ -96,19 +96,19 @@ export async function POST(request: Request) {
     const uniqueFilters: Prisma.UserWhereInput[] = candidates.flatMap((account) => [
       { email: account.email },
       ...(account.nis ? [{ nis: account.nis }] : []),
-      ...(account.nik ? [{ nik: account.nik }] : []),
+      ...(account.nip ? [{ nip: account.nip }] : []),
     ]);
     const existing = uniqueFilters.length
-      ? await prisma.user.findMany({ where: { OR: uniqueFilters }, select: { email: true, nis: true, nik: true } })
+      ? await prisma.user.findMany({ where: { OR: uniqueFilters }, select: { email: true, nis: true, nip: true } })
       : [];
     const existingEmails = new Set(existing.map((user) => user.email.toLowerCase()));
     const existingNis = new Set(existing.map((user) => user.nis).filter((value): value is string => !!value));
-    const existingNik = new Set(existing.map((user) => user.nik).filter((value): value is string => !!value));
+    const existingNip = new Set(existing.map((user) => user.nip).filter((value): value is string => !!value));
     const newAccounts = candidates.filter((account) => {
       const duplicate = existingEmails.has(account.email) ||
         (account.nis !== null && existingNis.has(account.nis)) ||
-        (account.nik !== null && existingNik.has(account.nik));
-      if (duplicate) issues.push({ row: account.rowNumber, reason: "Email, NIS, atau NIK sudah terdaftar." });
+        (account.nip !== null && existingNip.has(account.nip));
+      if (duplicate) issues.push({ row: account.rowNumber, reason: "Email, NIS, atau NIP sudah terdaftar." });
       return !duplicate;
     });
 
@@ -123,7 +123,7 @@ export async function POST(request: Request) {
               passwordSementara: true,
               role: roleValue,
               ...(account.nis ? { nis: account.nis } : {}),
-              ...(account.nik ? { nik: account.nik } : {}),
+              ...(account.nip ? { nip: account.nip } : {}),
             },
           });
         }
@@ -134,12 +134,12 @@ export async function POST(request: Request) {
       created: newAccounts.length,
       skipped: issues.length,
       issues,
-      credentials: newAccounts.map(({ rowNumber, nama, email, nis, nik, password }) => ({
+      credentials: newAccounts.map(({ rowNumber, nama, email, nis, nip, password }) => ({
         row: rowNumber,
         nama,
         email,
         ...(nis ? { nis } : {}),
-        ...(nik ? { nik } : {}),
+        ...(nip ? { nip } : {}),
         password,
       })),
     }, { status: 201 });

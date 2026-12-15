@@ -8,6 +8,46 @@
   --lumina-brand: #16a085;
   --lumina-brand-dark: #0f6e5c;
   --lumina-mist: #f2f8f6;
+  --lumina-brand-dark-rgb: 15 110 92;
+  --lumina-brand-light-rgb: 232 247 243;
+  --lumina-surface: #fff;
+  --lumina-gray-50: 249 250 251;
+  --lumina-gray-100: 243 244 246;
+  --lumina-gray-200: 229 231 235;
+  --lumina-gray-300: 209 213 219;
+  --lumina-gray-400: 156 163 175;
+  --lumina-gray-500: 107 114 128;
+  --lumina-gray-600: 75 85 99;
+  --lumina-gray-700: 55 65 81;
+  --lumina-gray-800: 31 41 55;
+  --lumina-gray-900: 17 24 39;
+  --lumina-gray-950: 3 7 18;
+}
+
+html.dark {
+  color-scheme: dark;
+  --lumina-ink: #f1f5f9;
+  --lumina-brand-dark: #134e4a;
+  --lumina-brand-dark-rgb: 94 234 212;
+  --lumina-brand-light-rgb: 15 54 46;
+  --lumina-surface: #111b2b;
+  --lumina-gray-50: 11 18 32;
+  --lumina-gray-100: 17 27 43;
+  --lumina-gray-200: 35 50 71;
+  --lumina-gray-300: 51 65 85;
+  --lumina-gray-400: 100 116 139;
+  --lumina-gray-500: 148 163 184;
+  --lumina-gray-600: 203 213 225;
+  --lumina-gray-700: 226 232 240;
+  --lumina-gray-800: 241 245 249;
+  --lumina-gray-900: 248 250 252;
+  --lumina-gray-950: 255 255 255;
+}
+
+@layer utilities {
+  html.dark .bg-white {
+    background-color: var(--lumina-surface);
+  }
 }
 
 html {

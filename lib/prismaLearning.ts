@@ -135,8 +135,8 @@ export async function submitPrismaTask(userId: string, taskId: string, answer: u
 }
 
 export async function submitPrismaStaffTask(userId: string, role: string, taskId: string, answer: unknown) {
-  if (role !== "admin" && role !== "super_admin") {
-    return { error: "Hanya Admin atau Super Admin yang dapat mengerjakan tugas dalam mode staf.", statusCode: 403 };
+  if (role !== "super_admin") {
+    return { error: "Hanya Super Admin yang dapat mengerjakan tugas dalam mode staf.", statusCode: 403 };
   }
   const text = typeof answer === "string" ? answer.trim() : "";
   if (!text || text.length > 20000) return { error: "Jawaban wajib diisi (maksimal 20.000 karakter).", statusCode: 400 };
@@ -312,7 +312,7 @@ export async function getPrismaStudentAssessmentDetail(userId: string, assessmen
 }
 
 export async function getPrismaStaffAssessmentDetail(userId: string, role: string, assessmentId: string) {
-  if (role !== "admin" && role !== "super_admin") return null;
+  if (role !== "super_admin") return null;
   const assessment = await prisma.asesmen.findUnique({
     where: { id: assessmentId },
     include: {
@@ -395,8 +395,8 @@ export async function getPrismaStaffAssessmentDetail(userId: string, role: strin
 }
 
 export async function submitPrismaStaffAssessment(userId: string, role: string, assessmentId: string) {
-  if (role !== "admin" && role !== "super_admin") {
-    return { error: "Hanya Admin atau Super Admin yang dapat mengerjakan asesmen dalam mode staf.", status: 403 };
+  if (role !== "super_admin") {
+    return { error: "Hanya Super Admin yang dapat mengerjakan asesmen dalam mode staf.", status: 403 };
   }
   return submitPrismaAssessment(userId, assessmentId);
 }

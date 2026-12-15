@@ -25,7 +25,7 @@ export async function GET() {
 
   const users = await prisma.user.findMany({
     where: auth.user.role === "admin" ? { role: { in: [Role.SISWA, Role.GURU] } } : {},
-    select: { id: true, nama: true, email: true, nis: true, nik: true, role: true, status: true, createdAt: true },
+    select: { id: true, nama: true, email: true, nis: true, nip: true, role: true, status: true, createdAt: true },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
   return NextResponse.json({ users });
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   const password = typeof data.password === "string" ? data.password : "";
   const role = typeof data.role === "string" ? data.role : "";
   const nis = typeof data.nis === "string" ? data.nis.trim() : "";
-  const nik = typeof data.nik === "string" ? data.nik.trim() : "";
+  const nip = typeof data.nip === "string" ? data.nip.trim() : "";
 
   if (!nama || nama.length > 150) {
     return NextResponse.json({ error: "Nama wajib diisi (maksimal 150 karakter)." }, { status: 400 });
@@ -65,6 +65,9 @@ export async function POST(request: Request) {
   if (role === Role.SISWA && !nis) {
     return NextResponse.json({ error: "NIS wajib diisi untuk akun Siswa." }, { status: 400 });
   }
+  if (role === Role.GURU && (!nip || nip.length > 30)) {
+    return NextResponse.json({ error: "NIP wajib diisi untuk akun Guru (maksimal 30 karakter)." }, { status: 400 });
+  }
 
   try {
     const user = await prisma.user.create({
@@ -74,15 +77,15 @@ export async function POST(request: Request) {
         password: hashPassword(password),
         role: role as Role,
         ...(nis ? { nis } : {}),
-        ...(nik ? { nik } : {}),
+        ...(role === Role.GURU ? { nip } : {}),
         passwordSementara: false,
       },
-      select: { id: true, nama: true, email: true, nis: true, nik: true, role: true, status: true, createdAt: true },
+      select: { id: true, nama: true, email: true, nis: true, nip: true, role: true, status: true, createdAt: true },
     });
     return NextResponse.json({ user }, { status: 201 });
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
-      return NextResponse.json({ error: "Email, NIS, atau NIK sudah digunakan." }, { status: 409 });
+      return NextResponse.json({ error: "Email, NIS, atau NIP sudah digunakan." }, { status: 409 });
     }
     console.error(error);
     return NextResponse.json({ error: "Gagal membuat akun." }, { status: 500 });

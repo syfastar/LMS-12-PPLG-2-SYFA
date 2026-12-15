@@ -16,7 +16,7 @@ async function authorize() {
   const user = await getApiUser();
   if (!user) return { response: NextResponse.json({ error: "Belum login." }, { status: 401 }) };
   if (!canManageLearningContent(user.role)) {
-    return { response: NextResponse.json({ error: "Akses hanya untuk Admin, Super Admin, atau Guru." }, { status: 403 }) };
+    return { response: NextResponse.json({ error: "Akses hanya untuk Super Admin atau Guru." }, { status: 403 }) };
   }
   if (typeof user.id !== "string") {
     return { response: NextResponse.json({ error: "Aksi ini memerlukan akun Lumina Prisma." }, { status: 409 }) };

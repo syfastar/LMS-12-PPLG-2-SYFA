@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import LogoutButton from "@/components/LogoutButton";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const MENU = [
   { href: "/siswa/dashboard", label: "Dashboard", icon: "◫" },
@@ -15,9 +16,10 @@ const MENU = [
 export default function Sidebar({ siswa, children }: { siswa: { nama?: string; nis?: string } | null; children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen bg-gray-50">
       {mobileMenuOpen && (
         <button
           type="button"
@@ -28,9 +30,9 @@ export default function Sidebar({ siswa, children }: { siswa: { nama?: string; n
       )}
       <aside
         id="student-navigation"
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col overflow-y-auto bg-sidebar text-white transition-transform lg:static lg:min-h-screen lg:w-64 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col overflow-y-auto bg-sidebar text-white transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:shrink-0 lg:transition-[width,opacity,transform] ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        } ${sidebarOpen ? "lg:w-64 lg:translate-x-0 lg:opacity-100" : "lg:pointer-events-none lg:w-0 lg:-translate-x-full lg:overflow-hidden lg:opacity-0"}`}
       >
         <div className="flex items-center gap-2 px-5 py-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand font-bold">
@@ -79,26 +81,56 @@ export default function Sidebar({ siswa, children }: { siswa: { nama?: string; n
           <LogoutButton />
         </div>
       </aside>
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-white px-4 lg:hidden">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 shadow-sm sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
-            aria-label="Buka menu"
+            aria-label={mobileMenuOpen ? "Tutup menu" : "Buka menu"}
             aria-controls="student-navigation"
             aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen(true)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            className="flex h-10 w-10 items-center justify-center rounded-lg border text-gray-700 hover:bg-gray-50 lg:hidden"
           >
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <div>
-            <p className="text-sm font-semibold text-gray-900">Lumina</p>
-            <p className="text-xs text-gray-500">Siswa</p>
+          <button
+            type="button"
+            aria-label={sidebarOpen ? "Sembunyikan sidebar" : "Tampilkan sidebar"}
+            aria-controls="student-navigation"
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen((open) => !open)}
+            className="hidden h-10 w-10 items-center justify-center rounded-lg border text-gray-700 hover:bg-gray-50 lg:flex"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+              <path d={sidebarOpen ? "M9 6v12" : "M15 6v12"} />
+            </svg>
+          </button>
+          <Link href="/" className="flex items-center gap-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand font-bold text-white">L</span>
+            <span className="hidden font-semibold tracking-tight text-gray-900 sm:inline">Lumina</span>
+          </Link>
+          </div>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <span className="hidden text-right sm:block">
+              <span className="block max-w-48 truncate text-sm font-semibold text-gray-900">{siswa?.nama || "Siswa"}</span>
+              <span className="block text-xs text-gray-500">Siswa</span>
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-light text-sm font-semibold text-brand-dark" aria-hidden="true">
+              {siswa?.nama?.trim().charAt(0).toUpperCase() || "S"}
+            </span>
           </div>
         </header>
-        {children}
+        <div className="flex flex-1 flex-col">
+          {children}
+          <footer className="mt-auto border-t border-gray-200 bg-white px-5 py-5 text-center text-xs text-gray-500 sm:text-left">
+            © Lumina · Portal pembelajaran sekolah
+          </footer>
+        </div>
       </div>
     </div>
   );

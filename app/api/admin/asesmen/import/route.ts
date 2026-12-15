@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const user = await getApiUser();
   if (!user) return NextResponse.json({ error: "Belum login." }, { status: 401 });
   if (!canManageLearningContent(user.role) || typeof user.id !== "string") {
-    return NextResponse.json({ error: "Impor asesmen hanya untuk Admin, Super Admin, atau Guru Prisma." }, { status: 403 });
+    return NextResponse.json({ error: "Impor asesmen hanya untuk Super Admin atau Guru Prisma." }, { status: 403 });
   }
 
   const form = await request.formData().catch(() => null);

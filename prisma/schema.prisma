@@ -50,7 +50,7 @@ model User {
   passwordSementara Boolean    @default(true)
   role              Role
   nama              String
-  nik               String?    @unique
+  nip               String?    @unique
   nis               String?    @unique
   jenisKelamin      String?
   tanggalLahir      DateTime?

@@ -4,6 +4,17 @@ import { canManageAccountRole, canManageLearningContent, canManageSchoolStructur
 import { homePathForRole } from "../lib/rolePaths";
 import { loginGroupForRole } from "../lib/loginRoles";
 import { isMissingTableError } from "../lib/db";
+import { RESOURCES } from "../lib/resources";
+
+test("Akun Guru legacy memakai NIP dan bukan username", () => {
+  const guru = RESOURCES.guru;
+  assert.ok(guru.fields.some((field) => field.key === "nip" && "required" in field && field.required));
+  assert.equal(guru.fields.some((field) => field.key === "username"), false);
+});
+
+test("Admin tidak mendapat akses ke hasil asesmen legacy", () => {
+  assert.equal(RESOURCES.hasil.roles.includes("admin"), false);
+});
 
 test("Super Admin dapat mengelola seluruh role akun", () => {
   for (const role of ["ADMIN", "SUPER_ADMIN", "KEPSEK", "KURIKULUM", "GURU", "SISWA"]) {
@@ -26,8 +37,8 @@ test("Kepsek dan Kurikulum tidak mendapat hak mutasi operasional", () => {
   assert.equal(canManageSchoolStructure("super_admin"), true);
 });
 
-test("Pengelolaan materi/tugas/asesmen hanya untuk Admin, Super Admin, dan Guru", () => {
-  assert.equal(canManageLearningContent("admin"), true);
+test("Pengelolaan materi/tugas/asesmen hanya untuk Super Admin dan Guru", () => {
+  assert.equal(canManageLearningContent("admin"), false);
   assert.equal(canManageLearningContent("super_admin"), true);
   assert.equal(canManageLearningContent("guru"), true);
   assert.equal(canManageLearningContent("kepsek"), false);

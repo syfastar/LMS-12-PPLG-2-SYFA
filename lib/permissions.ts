@@ -11,5 +11,5 @@ export function canManageSchoolStructure(actorRole: string) {
 }
 
 export function canManageLearningContent(actorRole: string) {
-  return actorRole === "admin" || actorRole === "super_admin" || actorRole === "guru";
+  return actorRole === "super_admin" || actorRole === "guru";
 }

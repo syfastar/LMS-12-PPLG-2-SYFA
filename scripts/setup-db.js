@@ -68,6 +68,39 @@ async function main() {
         process.exit(1);
       }
     }
+
+    const [staffTable] = await conn.query(
+      "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = ? AND table_name = 'staff'",
+      [cfg.database]
+    );
+    if (staffTable[0].n > 0) {
+      const [oldNip] = await conn.query(
+        "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = ? AND table_name = 'staff' AND column_name = 'nip'",
+        [cfg.database]
+      );
+      const [oldUsername] = await conn.query(
+        "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = ? AND table_name = 'staff' AND column_name = 'username'",
+        [cfg.database]
+      );
+      if (oldNip[0].n === 0 && oldUsername[0].n > 0) {
+        await conn.query("ALTER TABLE staff CHANGE COLUMN username nip VARCHAR(50) NOT NULL");
+        const [legacyIndex] = await conn.query(
+          "SELECT COUNT(*) AS n FROM information_schema.statistics WHERE table_schema = ? AND table_name = 'staff' AND index_name = 'uq_staff_username'",
+          [cfg.database]
+        );
+        if (legacyIndex[0].n > 0) {
+          await conn.query("ALTER TABLE staff DROP INDEX uq_staff_username");
+        }
+        const [nipIndex] = await conn.query(
+          "SELECT COUNT(*) AS n FROM information_schema.statistics WHERE table_schema = ? AND table_name = 'staff' AND column_name = 'nip' AND non_unique = 0",
+          [cfg.database]
+        );
+        if (nipIndex[0].n === 0) {
+          await conn.query("ALTER TABLE staff ADD UNIQUE KEY uq_staff_nip (nip)");
+        }
+        console.log("Kolom login staff dimigrasikan dari username ke NIP.");
+      }
+    }
   }
 
   await conn.query(fs.readFileSync(path.join(__dirname, "../database/schema.sql"), "utf8"));
@@ -78,7 +111,7 @@ async function main() {
     await conn.query(fs.readFileSync(path.join(__dirname, "../database/seed.sql"), "utf8"));
     console.log("Data contoh + akun demo dimasukkan.");
     console.log("  Siswa: NIS 2024001 / siswa123");
-    console.log("  Admin: admin / admin123   |   Guru: guru / guru123");
+    console.log("  Admin: admin / admin123 | Guru NIP: 198001001 / guru123");
   } else {
     console.log("Database sudah berisi data, seed dilewati (pakai npm run db:reset untuk mengulang dari nol).");
   }

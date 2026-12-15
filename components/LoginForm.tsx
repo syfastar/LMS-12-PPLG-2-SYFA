@@ -99,7 +99,7 @@ export default function LoginForm({ showDemo = false }) {
           <form onSubmit={handleSubmit} className="bg-white rounded-xl border p-5 space-y-4">
             <div>
               <label className="block text-sm text-gray-600 mb-1" htmlFor="login-identifier">
-                {accountType === "siswa" ? "NIS" : "Username / Email"}
+                {accountType === "siswa" ? "NIS" : accountType === "guru" ? "NIP / Email" : "Username / Email"}
               </label>
               <input
                 id="login-identifier"
@@ -107,7 +107,7 @@ export default function LoginForm({ showDemo = false }) {
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 autoComplete="username"
-                placeholder={accountType === "siswa" ? "Masukkan NIS" : "Masukkan username"}
+                placeholder={accountType === "siswa" ? "Masukkan NIS" : accountType === "guru" ? "Masukkan NIP atau email" : "Masukkan username atau email"}
                 autoFocus
                 required
               />

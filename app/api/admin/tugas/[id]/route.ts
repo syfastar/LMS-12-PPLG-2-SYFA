@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getApiUser();
   if (!user) return NextResponse.json({ error: "Belum login." }, { status: 401 });
-  if (!["admin", "super_admin", "kepsek", "kurikulum", "guru"].includes(user.role) || typeof user.id !== "string") {
+  if (!["super_admin", "kepsek", "kurikulum", "guru"].includes(user.role) || typeof user.id !== "string") {
     return NextResponse.json({ error: "Akses tidak diizinkan." }, { status: 403 });
   }
   const { id } = await context.params;

@@ -42,18 +42,18 @@ export const RESOURCES = {
     singular: "Guru",
     icon: "👤",
     roles: ["admin", "super_admin"],
-    description: "Kelola akun guru. Guru masuk memakai username dan password.",
+    description: "Kelola akun guru. Guru masuk memakai NIP dan password.",
     orderBy: "t.nama ASC",
     where: "t.role = 'guru'", // akun admin tidak ikut tampil / bisa diubah dari sini
     fixed: { role: "guru" }, // akun yang dibuat lewat menu ini selalu berperan guru
     fields: [
       { key: "nama", column: "nama", label: "Nama lengkap", type: "text", required: true, max: 150 },
-      { key: "username", column: "username", label: "Username (untuk login)", type: "text", required: true, max: 50 },
+      { key: "nip", column: "nip", label: "NIP (untuk login)", type: "text", required: true, max: 50 },
       { key: "password", column: "password_hash", label: "Password", type: "password", required: true, help: "Minimal 6 karakter." },
     ],
     columns: [
       { key: "nama", label: "Nama" },
-      { key: "username", label: "Username" },
+      { key: "nip", label: "NIP" },
     ],
   },
 
@@ -63,7 +63,7 @@ export const RESOURCES = {
     label: "Materi Pelajaran",
     singular: "Materi",
     icon: "📘",
-    roles: ["admin", "super_admin", "guru"],
+    roles: ["super_admin", "guru"],
     description: "Unggah file materi (maks. 4 MB) atau tempel link, untuk kelas tertentu.",
     orderBy: "t.tanggal_upload DESC",
     fields: [
@@ -89,7 +89,7 @@ export const RESOURCES = {
     label: "Tugas",
     singular: "Tugas",
     icon: "📋",
-    roles: ["admin", "super_admin", "guru"],
+    roles: ["super_admin", "guru"],
     description: "Buat tugas untuk kelas. Nilai diberikan lewat menu Penilaian Tugas.",
     orderBy: "t.deadline DESC",
     fields: [
@@ -113,7 +113,7 @@ export const RESOURCES = {
     label: "Ujian & Kuis",
     singular: "Ujian",
     icon: "📝",
-    roles: ["admin", "super_admin", "guru"],
+    roles: ["super_admin", "guru"],
     description: "Atur jadwal & durasi ujian. Isi soalnya di menu Bank Soal.",
     orderBy: "t.tanggal DESC",
     fields: [
@@ -140,7 +140,7 @@ export const RESOURCES = {
     label: "Bank Soal",
     singular: "Soal",
     icon: "❓",
-    roles: ["admin", "super_admin", "guru"],
+    roles: ["super_admin", "guru"],
     description: "Soal pilihan ganda per ujian. Jawaban benar tidak pernah dikirim ke browser siswa.",
     orderBy: "u.tanggal DESC, t.ujian_id ASC, t.urutan ASC, t.id ASC",
     joins: "LEFT JOIN ujian u ON u.id = t.ujian_id",
@@ -174,7 +174,7 @@ export const RESOURCES = {
     label: "Hasil Ujian",
     singular: "Hasil",
     icon: "📊",
-    roles: ["admin", "super_admin", "guru", "kepsek", "kurikulum"],
+    roles: ["super_admin", "guru", "kepsek", "kurikulum"],
     description: "Nilai ujian siswa. Reset hasil agar siswa bisa mengerjakan ulang.",
     orderBy: "t.selesai_pada DESC",
     joins: "LEFT JOIN siswa si ON si.id = t.siswa_id LEFT JOIN ujian u ON u.id = t.ujian_id",

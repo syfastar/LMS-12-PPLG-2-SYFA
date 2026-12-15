@@ -6,7 +6,7 @@ export default async function PrismaAccountsPage({ role }: { role: "admin" | "su
   const user = await requireStaff([role]);
   const users = await prisma.user.findMany({
     where: role === "admin" ? { role: { in: ["SISWA", "GURU"] } } : {},
-    select: { id: true, nama: true, email: true, nis: true, nik: true, role: true, status: true, createdAt: true },
+    select: { id: true, nama: true, email: true, nis: true, nip: true, role: true, status: true, createdAt: true },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
   return (

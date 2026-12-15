@@ -4,7 +4,7 @@ import type { StaffRole } from "@/lib/session";
 
 export const modernResourcePermissions: Record<StaffRole, string[]> = {
   super_admin: ["kelas", "jurusan", "akun", "mapel", "performa", "materi", "tugas", "asesmen"],
-  admin: ["kelas", "akun", "mapel", "performa", "materi", "tugas", "asesmen"],
+  admin: ["kelas", "akun", "mapel", "performa"],
   kepsek: ["kelas", "akun", "mapel", "asesmen", "performa"],
   kurikulum: ["kelas", "akun", "mapel", "asesmen", "performa"],
   guru: ["kelas", "materi", "tugas", "asesmen", "performa"],

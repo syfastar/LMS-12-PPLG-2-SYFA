@@ -13,7 +13,7 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
   const user = await requireStaff();
   const portal = user.role === "super_admin" ? "/super-admin" : `/${user.role}`;
   if (typeof user.id !== "string") redirect(`${portal}/asesmen`);
-  const canAttempt = user.role === "admin" || user.role === "super_admin";
+  const canAttempt = user.role === "super_admin";
   if (!canAttempt && !["guru", "kepsek", "kurikulum"].includes(user.role)) notFound();
 
   if (canAttempt) {
