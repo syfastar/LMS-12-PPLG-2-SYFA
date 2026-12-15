@@ -6,8 +6,23 @@ export default async function PrismaAccountsPage({ role }: { role: "admin" | "su
   const user = await requireStaff([role]);
   const users = await prisma.user.findMany({
     where: role === "admin" ? { role: { in: ["SISWA", "GURU"] } } : {},
-    select: { id: true, nama: true, email: true, nis: true, nip: true, role: true, status: true, createdAt: true },
+    select: {
+      id: true,
+      nama: true,
+      email: true,
+      nis: true,
+      nip: true,
+      role: true,
+      status: true,
+      createdAt: true,
+      kelasReferensiId: true,
+      kelasReferensi: { select: { id: true, label: true } },
+    },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+  });
+  const rombels = await prisma.kelasReferensi.findMany({
+    select: { id: true, label: true, jenjang: true, kelas: { select: { judul: true } } },
+    orderBy: [{ jenjang: "asc" }, { tingkat: "asc" }, { rombel: "asc" }],
   });
   return (
     <main className="p-6 md:p-8">
@@ -19,6 +34,12 @@ export default async function PrismaAccountsPage({ role }: { role: "admin" | "su
       </p>
       <AccountsManager
         initialUsers={users.map((account) => ({ ...account, createdAt: account.createdAt.toISOString() }))}
+        availableRombels={rombels.map((rombel) => ({
+          id: rombel.id,
+          label: rombel.label,
+          jenjang: rombel.jenjang,
+          kelas: rombel.kelas?.judul || null,
+        }))}
         allowPrivilegedRoles={role === "super_admin"}
       />
       <p className="mt-4 text-xs text-gray-500">Akun yang sedang login: {user.nama}</p>

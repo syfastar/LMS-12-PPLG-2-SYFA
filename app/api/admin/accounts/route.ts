@@ -25,7 +25,18 @@ export async function GET() {
 
   const users = await prisma.user.findMany({
     where: auth.user.role === "admin" ? { role: { in: [Role.SISWA, Role.GURU] } } : {},
-    select: { id: true, nama: true, email: true, nis: true, nip: true, role: true, status: true, createdAt: true },
+    select: {
+      id: true,
+      nama: true,
+      email: true,
+      nis: true,
+      nip: true,
+      role: true,
+      status: true,
+      createdAt: true,
+      kelasReferensiId: true,
+      kelasReferensi: { select: { id: true, label: true } },
+    },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
   return NextResponse.json({ users });
@@ -46,6 +57,7 @@ export async function POST(request: Request) {
   const role = typeof data.role === "string" ? data.role : "";
   const nis = typeof data.nis === "string" ? data.nis.trim() : "";
   const nip = typeof data.nip === "string" ? data.nip.trim() : "";
+  const kelasReferensiId = typeof data.kelasReferensiId === "string" ? data.kelasReferensiId.trim() : "";
 
   if (!nama || nama.length > 150) {
     return NextResponse.json({ error: "Nama wajib diisi (maksimal 150 karakter)." }, { status: 400 });
@@ -65,23 +77,58 @@ export async function POST(request: Request) {
   if (role === Role.SISWA && !nis) {
     return NextResponse.json({ error: "NIS wajib diisi untuk akun Siswa." }, { status: 400 });
   }
+  if (role === Role.SISWA && !kelasReferensiId) {
+    return NextResponse.json({ error: "Pilih kelas/rombel untuk akun Siswa." }, { status: 400 });
+  }
+  if (role !== Role.SISWA && kelasReferensiId) {
+    return NextResponse.json({ error: "Kelas/rombel hanya dapat ditetapkan ke akun Siswa." }, { status: 400 });
+  }
   if (role === Role.GURU && (!nip || nip.length > 30)) {
     return NextResponse.json({ error: "NIP wajib diisi untuk akun Guru (maksimal 30 karakter)." }, { status: 400 });
   }
 
   try {
-    const user = await prisma.user.create({
-      data: {
-        nama,
-        email,
-        password: hashPassword(password),
-        role: role as Role,
-        ...(nis ? { nis } : {}),
-        ...(role === Role.GURU ? { nip } : {}),
-        passwordSementara: false,
-      },
-      select: { id: true, nama: true, email: true, nis: true, nip: true, role: true, status: true, createdAt: true },
+    const user = await prisma.$transaction(async (tx) => {
+      const reference = role === Role.SISWA
+        ? await tx.kelasReferensi.findUnique({
+          where: { id: kelasReferensiId },
+          select: { id: true, kelas: { select: { id: true } } },
+        })
+        : null;
+      if (role === Role.SISWA && !reference) return null;
+
+      const created = await tx.user.create({
+        data: {
+          nama,
+          email,
+          password: hashPassword(password),
+          role: role as Role,
+          ...(nis ? { nis } : {}),
+          ...(role === Role.GURU ? { nip } : {}),
+          ...(role === Role.SISWA ? { kelasReferensiId } : {}),
+          passwordSementara: false,
+        },
+        select: {
+          id: true,
+          nama: true,
+          email: true,
+          nis: true,
+          nip: true,
+          role: true,
+          status: true,
+          createdAt: true,
+          kelasReferensiId: true,
+          kelasReferensi: { select: { id: true, label: true } },
+        },
+      });
+      if (reference?.kelas) {
+        await tx.kelasSiswa.create({
+          data: { kelasId: reference.kelas.id, siswaId: created.id },
+        });
+      }
+      return created;
     });
+    if (!user) return NextResponse.json({ error: "Kelas/rombel yang dipilih tidak ditemukan." }, { status: 400 });
     return NextResponse.json({ user }, { status: 201 });
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {

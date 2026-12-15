@@ -15,6 +15,7 @@ const accountHeaders = {
   email: ["email", "email login", "email siswa", "email guru"],
   nis: ["nis", "nomor induk siswa"],
   nip: ["nip", "nomor induk pegawai", "nomor induk pegawai negeri"],
+  kelasRombel: ["kelas/rombel", "kelas rombel", "rombel", "kelas pembelajaran"],
 };
 
 function isUniqueConstraintError(error: unknown): error is Prisma.PrismaClientKnownRequestError {
@@ -47,6 +48,16 @@ export async function POST(request: Request) {
     if (rows.length > 50) {
       return NextResponse.json({ error: "Maksimal 50 akun per impor agar password dapat dibuat dengan aman." }, { status: 400 });
     }
+    const rombels = roleValue === "SISWA"
+      ? await prisma.kelasReferensi.findMany({
+        select: { id: true, label: true, kelas: { select: { id: true } } },
+      })
+      : [];
+    const rombelByValue = new Map<string, (typeof rombels)[number]>();
+    for (const rombel of rombels) {
+      rombelByValue.set(rombel.id.toLocaleLowerCase("id-ID"), rombel);
+      rombelByValue.set(rombel.label.toLocaleLowerCase("id-ID"), rombel);
+    }
 
     const issues: Array<{ row: number; reason: string }> = [];
     const candidates: Array<{
@@ -55,6 +66,9 @@ export async function POST(request: Request) {
       email: string;
       nis: string | null;
       nip: string | null;
+      kelasReferensiId: string | null;
+      kelasId: string | null;
+      kelasReferensiLabel: string | null;
       password: string;
     }> = [];
     const emailsInFile = new Set<string>();
@@ -65,6 +79,8 @@ export async function POST(request: Request) {
       const email = (row.values.email || "").toLowerCase();
       const nis = roleValue === "SISWA" ? row.values.nis || "" : "";
       const nip = roleValue === "GURU" ? row.values.nip || "" : "";
+      const rombelInput = roleValue === "SISWA" ? (row.values.kelasRombel || "").trim() : "";
+      const selectedRombel = rombelInput ? rombelByValue.get(rombelInput.toLocaleLowerCase("id-ID")) : undefined;
 
       if (!nama || nama.length > 150) {
         issues.push({ row: row.rowNumber, reason: "Nama wajib diisi (maksimal 150 karakter)." });
@@ -72,6 +88,10 @@ export async function POST(request: Request) {
         issues.push({ row: row.rowNumber, reason: "Email tidak valid." });
       } else if (roleValue === "SISWA" && (!nis || nis.length > 191)) {
         issues.push({ row: row.rowNumber, reason: "NIS wajib diisi (maksimal 191 karakter)." });
+      } else if (roleValue === "SISWA" && !rombelInput) {
+        issues.push({ row: row.rowNumber, reason: "Kelas/Rombel wajib diisi untuk akun Siswa." });
+      } else if (roleValue === "SISWA" && !selectedRombel) {
+        issues.push({ row: row.rowNumber, reason: "Kelas/Rombel tidak cocok dengan ID atau label rombel yang terdaftar." });
       } else if (roleValue === "GURU" && (!nip || nip.length > 30)) {
         issues.push({ row: row.rowNumber, reason: "NIP wajib diisi (maksimal 30 karakter)." });
       } else if (emailsInFile.has(email)) {
@@ -88,6 +108,9 @@ export async function POST(request: Request) {
           email,
           nis: roleValue === "SISWA" ? nis : null,
           nip: roleValue === "GURU" ? nip : null,
+          kelasReferensiId: selectedRombel?.id || null,
+          kelasId: selectedRombel?.kelas?.id || null,
+          kelasReferensiLabel: selectedRombel?.label || null,
           password: `L${randomBytes(18).toString("base64url")}`,
         });
       }
@@ -115,17 +138,24 @@ export async function POST(request: Request) {
     if (newAccounts.length) {
       await prisma.$transaction(async (tx) => {
         for (const account of newAccounts) {
-          await tx.user.create({
+          const createdUser = await tx.user.create({
             data: {
               nama: account.nama,
               email: account.email,
               password: hashPassword(account.password),
               passwordSementara: true,
               role: roleValue,
+              ...(account.kelasReferensiId ? { kelasReferensiId: account.kelasReferensiId } : {}),
               ...(account.nis ? { nis: account.nis } : {}),
               ...(account.nip ? { nip: account.nip } : {}),
             },
+            select: { id: true },
           });
+          if (account.kelasId) {
+            await tx.kelasSiswa.create({
+              data: { kelasId: account.kelasId, siswaId: createdUser.id },
+            });
+          }
         }
       });
     }
@@ -134,12 +164,13 @@ export async function POST(request: Request) {
       created: newAccounts.length,
       skipped: issues.length,
       issues,
-      credentials: newAccounts.map(({ rowNumber, nama, email, nis, nip, password }) => ({
+      credentials: newAccounts.map(({ rowNumber, nama, email, nis, nip, kelasReferensiLabel, password }) => ({
         row: rowNumber,
         nama,
         email,
         ...(nis ? { nis } : {}),
         ...(nip ? { nip } : {}),
+        ...(kelasReferensiLabel ? { kelasRombel: kelasReferensiLabel } : {}),
         password,
       })),
     }, { status: 201 });

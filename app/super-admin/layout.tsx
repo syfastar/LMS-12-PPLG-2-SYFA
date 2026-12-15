@@ -4,8 +4,10 @@ import StaffPortalShell from "@/components/StaffPortalShell";
 const items = [
   { href: "/super-admin/dashboard", label: "Dashboard" },
   { href: "/super-admin/accounts", label: "Kelola Semua Akun" },
-  { href: "/super-admin/kelas", label: "Kelas & Struktur" },
-  { href: "/super-admin/jurusan", label: "Jurusan & Rombel" },
+  { href: "/super-admin/buat-kelas", label: "Buat Kelas" },
+  { href: "/super-admin/kelas", label: "Kelas" },
+  { href: "/super-admin/rombel", label: "Rombel" },
+  { href: "/super-admin/jurusan", label: "Jurusan" },
   { href: "/super-admin/mapel", label: "Mata Pelajaran" },
   { href: "/super-admin/performa", label: "Performa Akademik" },
   { href: "/super-admin/materi", label: "Materi" },

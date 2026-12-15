@@ -12,7 +12,11 @@ type Account = {
   role: string;
   status: string;
   createdAt: string;
+  kelasReferensiId: string | null;
+  kelasReferensi: { id: string; label: string } | null;
 };
+
+type RombelOption = { id: string; label: string; jenjang: string; kelas: string | null };
 
 type Credential = {
   row: number;
@@ -20,6 +24,7 @@ type Credential = {
   email: string;
   nis?: string;
   nip?: string;
+  kelasRombel?: string;
   password: string;
 };
 
@@ -34,7 +39,15 @@ const roleOptions = [
   ["SISWA", "Siswa"],
 ];
 
-export default function AccountsManager({ initialUsers, allowPrivilegedRoles }: { initialUsers: Account[]; allowPrivilegedRoles: boolean }) {
+export default function AccountsManager({
+  initialUsers,
+  availableRombels,
+  allowPrivilegedRoles,
+}: {
+  initialUsers: Account[];
+  availableRombels: RombelOption[];
+  allowPrivilegedRoles: boolean;
+}) {
   const [users, setUsers] = useState(initialUsers);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -45,6 +58,7 @@ export default function AccountsManager({ initialUsers, allowPrivilegedRoles }: 
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [importIssues, setImportIssues] = useState<ImportIssue[]>([]);
   const [role, setRole] = useState("GURU");
+  const [kelasReferensiId, setKelasReferensiId] = useState("");
   const availableRoles = allowPrivilegedRoles
     ? roleOptions
     : roleOptions.filter(([value]) => value === "SISWA" || value === "GURU");
@@ -71,6 +85,7 @@ export default function AccountsManager({ initialUsers, allowPrivilegedRoles }: 
     setUsers((current) => [payload.user, ...current]);
     form.reset();
     setRole("GURU");
+    setKelasReferensiId("");
     setMessage("Akun berhasil dibuat.");
     setSaving(false);
   }
@@ -127,16 +142,16 @@ export default function AccountsManager({ initialUsers, allowPrivilegedRoles }: 
   function downloadCredentials() {
     downloadCsv(
       `akun-${credentialRole.toLowerCase()}-password-awal.csv`,
-      ["Baris", "Nama", "Email", credentialRole === "SISWA" ? "NIS" : "NIP", "Password awal"],
-      credentials.map((item) => [item.row, item.nama, item.email, item.nis || item.nip || "", item.password]),
+      ["Baris", "Nama", "Email", credentialRole === "SISWA" ? "NIS" : "NIP", "Kelas/Rombel", "Password awal"],
+      credentials.map((item) => [item.row, item.nama, item.email, item.nis || item.nip || "", item.kelasRombel || "", item.password]),
     );
   }
 
   function downloadAccountList() {
     downloadCsv(
       "daftar-akun.csv",
-      ["Nama", "Email", "Role", "NIS", "NIP", "Status", "Dibuat"],
-      users.map((item) => [item.nama, item.email, item.role, item.nis, item.nip, item.status, item.createdAt]),
+      ["Nama", "Email", "Role", "NIS", "NIP", "Kelas/Rombel", "Status", "Dibuat"],
+      users.map((item) => [item.nama, item.email, item.role, item.nis, item.nip, item.kelasReferensi?.label, item.status, item.createdAt]),
     );
   }
 
@@ -150,12 +165,33 @@ export default function AccountsManager({ initialUsers, allowPrivilegedRoles }: 
           <input name="email" type="email" required maxLength={191} className="mt-1 w-full rounded-lg border px-3 py-2" />
         </label>
         <label className="text-sm">Role
-          <select name="role" value={role} onChange={(event) => setRole(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">
+          <select name="role" value={role} onChange={(event) => { setRole(event.target.value); setKelasReferensiId(""); }} className="mt-1 w-full rounded-lg border px-3 py-2">
             {availableRoles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
         {role === "SISWA" && <label className="text-sm">NIS
           <input name="nis" required maxLength={30} className="mt-1 w-full rounded-lg border px-3 py-2" />
+        </label>}
+        {role === "SISWA" && <label className="text-sm">Kelas / Rombel
+          <select
+            name="kelasReferensiId"
+            value={kelasReferensiId}
+            onChange={(event) => setKelasReferensiId(event.target.value)}
+            required
+            className="mt-1 w-full rounded-lg border bg-white px-3 py-2"
+          >
+            <option value="">Pilih kelas / rombel</option>
+            {availableRombels.map((rombel) => (
+              <option key={rombel.id} value={rombel.id}>
+                {rombel.label} · {rombel.jenjang}{rombel.kelas ? "" : " · kelas belum dibuat"}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-gray-500">
+            {availableRombels.length
+              ? "Siswa akan otomatis masuk ke kelas pembelajaran jika kelasnya sudah dibuat."
+              : "Belum ada rombel. Tambahkan rombel terlebih dahulu sebelum membuat akun siswa."}
+          </span>
         </label>}
         {role === "GURU" && <label className="text-sm">NIP
           <input name="nip" required maxLength={30} className="mt-1 w-full rounded-lg border px-3 py-2" />
@@ -199,8 +235,9 @@ export default function AccountsManager({ initialUsers, allowPrivilegedRoles }: 
           </button>
         </form>
         <p className="text-xs text-gray-500">
-          Header dikenali otomatis: <b>Nama, Email, {importRole === "SISWA" ? "NIS" : "NIP"}</b>.
+          Header dikenali otomatis: <b>Nama, Email, {importRole === "SISWA" ? "NIS, Kelas/Rombel" : "NIP"}</b>.
           NIS/NIP sebaiknya diformat sebagai teks supaya angka nol di depan tidak terhapus. Duplikat dilewati.
+          Untuk Siswa, kolom Kelas/Rombel berisi label rombel atau ID Rombel.
           Password acak ditampilkan satu kali setelah akun berhasil dibuat.
         </p>
         {error && <p role="alert" className="text-sm text-status-pending">{error}</p>}
@@ -223,8 +260,8 @@ export default function AccountsManager({ initialUsers, allowPrivilegedRoles }: 
             </div>
             <div className="max-h-72 overflow-auto rounded border bg-white">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-gray-50"><tr><th className="p-2">Nama</th><th className="p-2">Email</th><th className="p-2">{credentialRole === "SISWA" ? "NIS" : "NIP"}</th><th className="p-2">Password awal</th></tr></thead>
-                <tbody>{credentials.map((item) => <tr key={`${item.row}-${item.email}`} className="border-t"><td className="p-2">{item.nama}</td><td className="p-2">{item.email}</td><td className="p-2">{item.nis || item.nip}</td><td className="p-2 font-mono">{item.password}</td></tr>)}</tbody>
+                <thead className="sticky top-0 bg-gray-50"><tr><th className="p-2">Nama</th><th className="p-2">Email</th><th className="p-2">{credentialRole === "SISWA" ? "NIS" : "NIP"}</th><th className="p-2">Kelas/Rombel</th><th className="p-2">Password awal</th></tr></thead>
+                <tbody>{credentials.map((item) => <tr key={`${item.row}-${item.email}`} className="border-t"><td className="p-2">{item.nama}</td><td className="p-2">{item.email}</td><td className="p-2">{item.nis || item.nip}</td><td className="p-2">{item.kelasRombel || "—"}</td><td className="p-2 font-mono">{item.password}</td></tr>)}</tbody>
               </table>
             </div>
           </div>
@@ -238,9 +275,9 @@ export default function AccountsManager({ initialUsers, allowPrivilegedRoles }: 
             Ekspor daftar CSV
           </button>
         </div>
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[850px] text-left text-sm">
           <thead className="bg-gray-50 text-xs text-gray-500">
-            <tr><th className="p-3">Nama</th><th className="p-3">Email</th><th className="p-3">NIS/NIP</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Aksi</th></tr>
+            <tr><th className="p-3">Nama</th><th className="p-3">Email</th><th className="p-3">NIS/NIP</th><th className="p-3">Kelas/Rombel</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Aksi</th></tr>
           </thead>
           <tbody>
             {users.map((account) => (
@@ -248,6 +285,7 @@ export default function AccountsManager({ initialUsers, allowPrivilegedRoles }: 
                 <td className="p-3">{account.nama}</td>
                 <td className="p-3">{account.email}</td>
                 <td className="p-3">{account.nis || account.nip || "—"}</td>
+                <td className="p-3">{account.kelasReferensi?.label || "—"}</td>
                 <td className="p-3">{account.role}</td>
                 <td className="p-3">{account.status}</td>
                 <td className="p-3">
@@ -257,7 +295,7 @@ export default function AccountsManager({ initialUsers, allowPrivilegedRoles }: 
                 </td>
               </tr>
             ))}
-            {users.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-gray-500">Belum ada akun.</td></tr>}
+            {users.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-gray-500">Belum ada akun.</td></tr>}
           </tbody>
         </table>
       </div>

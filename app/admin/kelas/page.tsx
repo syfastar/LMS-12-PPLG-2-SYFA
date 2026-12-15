@@ -5,5 +5,5 @@ export const dynamic = "force-dynamic";
 
 export default async function ClassesPage() {
   await requireStaff(["admin"]);
-  return <PrismaClassesPage role="admin" />;
+  return <PrismaClassesPage role="admin" view="kelas" />;
 }

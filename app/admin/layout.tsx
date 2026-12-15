@@ -6,7 +6,10 @@ export const dynamic = "force-dynamic";
 const items = [
   { href: "/admin/dashboard", label: "Dashboard" },
   { href: "/admin/accounts", label: "Kelola Akun Siswa & Guru" },
-  { href: "/admin/kelas", label: "Kelas & Struktur" },
+  { href: "/admin/buat-kelas", label: "Buat Kelas" },
+  { href: "/admin/kelas", label: "Kelas" },
+  { href: "/admin/rombel", label: "Rombel" },
+  { href: "/admin/jurusan", label: "Jurusan" },
   { href: "/admin/mapel", label: "Mata Pelajaran" },
   { href: "/admin/performa", label: "Performa Akademik" },
 ];

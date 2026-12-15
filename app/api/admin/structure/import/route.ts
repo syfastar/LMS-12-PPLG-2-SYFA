@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getApiUser } from "@/lib/session";
 import { canManageSchoolStructure } from "@/lib/permissions";
-import { createClassStructure } from "@/lib/schoolStructure";
+import { createClassReference, createClassStructure } from "@/lib/schoolStructure";
 import { mapSpreadsheetRows, readSpreadsheet, SpreadsheetInputError } from "@/lib/spreadsheetImport";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const type = form?.get("type");
   const file = form?.get("file");
-  if (type !== "kelas" && type !== "jurusan" && type !== "mapel") {
+  if (type !== "kelas" && type !== "rombel" && type !== "jurusan" && type !== "mapel") {
     return NextResponse.json({ error: "Pilih jenis data yang valid." }, { status: 400 });
   }
   if (!file || typeof file === "string" || typeof file.arrayBuffer !== "function" || typeof file.name !== "string") {
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
 
   try {
     const matrix = await readSpreadsheet(file);
-    if (type === "kelas") {
+    if (type === "kelas" || type === "rombel") {
       const rows = mapSpreadsheetRows(matrix, classHeaders);
       if (!rows.length) return NextResponse.json({ error: "Tidak ada baris kelas untuk diimpor." }, { status: 400 });
       if (rows.length > 500) return NextResponse.json({ error: "Maksimal 500 baris kelas per impor." }, { status: 400 });
@@ -49,13 +49,13 @@ export async function POST(request: Request) {
         const jurusan = row.values.jurusan || "";
         const tingkat = Number(row.values.tingkat);
         const rombel = row.values.rombel || "";
-        if (!jenjang || jenjang.length > 50 || !jurusan || jurusan.length > 150 ||
+        if (!jenjang || jenjang.length > 50 || (type === "kelas" && !jurusan) || jurusan.length > 150 ||
           !Number.isInteger(tingkat) || tingkat < 1 || !rombel || rombel.length > 50) {
-          issues.push({ row: row.rowNumber, reason: "Jenjang, jurusan, tingkat, atau rombel tidak valid." });
+          issues.push({ row: row.rowNumber, reason: "Jenjang, tingkat, atau rombel tidak valid." });
           continue;
         }
 
-        const labelKey = `${tingkat} ${jurusan} ${rombel}`.toLocaleLowerCase("id-ID");
+        const labelKey = `${jenjang} ${tingkat} ${jurusan} ${rombel}`.toLocaleLowerCase("id-ID");
         if (labelsInFile.has(labelKey)) {
           issues.push({ row: row.rowNumber, reason: "Kombinasi kelas duplikat di dalam file." });
           continue;
@@ -63,9 +63,18 @@ export async function POST(request: Request) {
         labelsInFile.add(labelKey);
 
         try {
-          const result = await prisma.$transaction((tx) =>
-            createClassStructure(tx, { jenjang, jurusan, tingkat, rombel }),
-          );
+          const result = await prisma.$transaction(async (tx) => {
+            if (type === "kelas") return createClassStructure(tx, { jenjang, jurusan, tingkat, rombel });
+            const major = jurusan
+              ? await tx.jurusan.upsert({ where: { nama: jurusan }, create: { nama: jurusan }, update: {}, select: { id: true } })
+              : null;
+            return createClassReference(tx, {
+              jenjang,
+              jurusanId: major?.id || null,
+              tingkat,
+              rombel,
+            });
+          });
           if (result.created) created += 1;
           else existing += 1;
         } catch (error) {
