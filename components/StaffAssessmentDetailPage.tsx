@@ -1,9 +1,11 @@
 import { notFound, redirect } from "next/navigation";
+import { Role } from "@prisma/client";
 import { requireStaff } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import Topbar from "@/components/Topbar";
 import PrismaExamRunner from "@/components/PrismaExamRunner";
 import { getPrismaStaffAssessmentDetail } from "@/lib/prismaLearning";
+import AssessmentResultsExport, { type AssessmentResultRow } from "@/components/AssessmentResultsExport";
 
 export default async function StaffAssessmentDetailPage({ id }: { id: string }) {
   const user = await requireStaff();
@@ -59,6 +61,36 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
     },
   });
   if (!assessment || (user.role === "guru" && assessment.guruId !== user.id)) notFound();
+  const submissions = await prisma.submission.findMany({
+    where: { asesmenId: id, submittedAt: { not: null }, actor: { role: Role.SISWA } },
+    select: {
+      submittedAt: true,
+      nilaiAkhir: true,
+      jumlahBenar: true,
+      jumlahSoal: true,
+      actor: {
+        select: {
+          nama: true,
+          nis: true,
+          kelasReferensi: { select: { label: true } },
+          kelasSiswa: { select: { kelas: { select: { judul: true } } } },
+        },
+      },
+    },
+    orderBy: { submittedAt: "asc" },
+  });
+  const resultRows: AssessmentResultRow[] = submissions.map((submission) => ({
+    nama: submission.actor.nama,
+    nis: submission.actor.nis || "",
+    kelas: [...new Set([
+      submission.actor.kelasReferensi?.label,
+      ...submission.actor.kelasSiswa.map(({ kelas }) => kelas.judul),
+    ].filter((label): label is string => !!label))].join(", "),
+    nilai: submission.nilaiAkhir,
+    benar: submission.jumlahBenar,
+    jumlahSoal: submission.jumlahSoal,
+    dikumpulkan: submission.submittedAt!.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
+  }));
   return (
     <div>
       <Topbar section="Detail Asesmen" siswa={user} roleLabel={user.role.replace("_", " ")} />
@@ -71,6 +103,7 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
           <p className="mt-1 text-sm text-gray-600">Kelas: {assessment.kelasTujuan.map(({ kelas }) => kelas.judul).join(", ") || "Tidak ditentukan"}</p>
           <p className="mt-1 text-sm text-gray-600">Status: {assessment.status}</p>
         </section>
+        <AssessmentResultsExport title={assessment.judul} rows={resultRows} />
         <section className="space-y-3">
           <h2 className="font-semibold">Soal (kunci jawaban tidak ditampilkan)</h2>
           {assessment.soal.map((question, index) => (

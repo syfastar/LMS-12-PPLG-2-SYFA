@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/permissions.test.ts",
+    "test": "tsx --test tests/*.test.ts",
     "prisma:generate": "tsx scripts/prisma-command.ts generate",
     "prisma:validate": "tsx scripts/prisma-command.ts validate",
     "db:migrate:dev": "tsx scripts/prisma-command.ts migrate dev",
@@ -22,10 +22,12 @@
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
+    "fflate": "^0.8.4",
     "mysql2": "^3.11.0",
     "next": "^16.0.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "read-excel-file": "^9.3.28"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

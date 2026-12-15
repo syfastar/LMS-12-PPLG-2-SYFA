@@ -7,7 +7,7 @@ export default async function PrismaClassesPage({ role }: { role: "admin" | "sup
   if (typeof user.id !== "string") {
     return <main className="p-8">Pengelolaan struktur hanya tersedia untuk akun Lumina.</main>;
   }
-  const [classes, references, subjects, teachers] = await Promise.all([
+  const [classes, references, subjects, teachers, majors] = await Promise.all([
     prisma.kelas.findMany({
       include: { kelasReferensi: { select: { label: true } }, _count: { select: { siswa: true, guruMapel: true } } },
       orderBy: { judul: "asc" },
@@ -18,6 +18,7 @@ export default async function PrismaClassesPage({ role }: { role: "admin" | "sup
     }),
     prisma.mapel.findMany({ orderBy: { nama: "asc" } }),
     prisma.user.findMany({ where: { role: "GURU", status: "AKTIF" }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
+    prisma.jurusan.findMany({ orderBy: { nama: "asc" } }),
   ]);
   return (
     <main className="p-6 md:p-8">
@@ -34,6 +35,7 @@ export default async function PrismaClassesPage({ role }: { role: "admin" | "sup
         })),
         subjects,
         teachers,
+        majors,
       }} />
     </main>
   );

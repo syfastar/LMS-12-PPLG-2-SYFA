@@ -3,6 +3,7 @@ import { Role } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getApiUser } from "@/lib/session";
 import { canManageSchoolStructure } from "@/lib/permissions";
+import { createClassStructure } from "@/lib/schoolStructure";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ async function authorize() {
 export async function GET() {
   const auth = await authorize();
   if (auth.response) return auth.response;
-  const [classes, references, subjects, teachers] = await Promise.all([
+  const [classes, references, subjects, teachers, majors] = await Promise.all([
     prisma.kelas.findMany({
       include: { kelasReferensi: { select: { label: true } }, _count: { select: { siswa: true, guruMapel: true } } },
       orderBy: { judul: "asc" },
@@ -32,8 +33,9 @@ export async function GET() {
     }),
     prisma.mapel.findMany({ orderBy: { nama: "asc" } }),
     prisma.user.findMany({ where: { role: Role.GURU, status: "AKTIF" }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
+    prisma.jurusan.findMany({ orderBy: { nama: "asc" } }),
   ]);
-  return NextResponse.json({ classes, references, subjects, teachers });
+  return NextResponse.json({ classes, references, subjects, teachers, majors });
 }
 
 export async function POST(request: Request) {
@@ -50,6 +52,69 @@ export async function POST(request: Request) {
       if (!nama || nama.length > 150) return NextResponse.json({ error: "Nama mapel wajib diisi (maksimal 150 karakter)." }, { status: 400 });
       const subject = await prisma.mapel.upsert({ where: { nama }, create: { nama }, update: {} });
       return NextResponse.json({ subject }, { status: 201 });
+    }
+
+    if (action === "bulk-subjects" || action === "bulk-majors") {
+      const source = typeof data.names === "string" ? data.names : "";
+      const namesByLowerCase = new Map<string, string>();
+      for (const name of source.split(/\r?\n/).map((value) => value.trim()).filter(Boolean)) {
+        if (!namesByLowerCase.has(name.toLocaleLowerCase("id-ID"))) {
+          namesByLowerCase.set(name.toLocaleLowerCase("id-ID"), name);
+        }
+      }
+      const names = [...namesByLowerCase.values()];
+      if (!names.length || names.length > 1000 || names.some((name) => name.length > 150)) {
+        return NextResponse.json({ error: "Masukkan 1 sampai 1000 nama, maksimal 150 karakter per nama." }, { status: 400 });
+      }
+
+      const existing = action === "bulk-subjects"
+        ? await prisma.mapel.findMany({ where: { nama: { in: names } }, select: { nama: true } })
+        : await prisma.jurusan.findMany({ where: { nama: { in: names } }, select: { nama: true } });
+      const existingNames = new Set(existing.map((item) => item.nama.toLocaleLowerCase("id-ID")));
+      const newNames = names.filter((nama) => !existingNames.has(nama.toLocaleLowerCase("id-ID")));
+      const result = action === "bulk-subjects"
+        ? await prisma.mapel.createMany({ data: newNames.map((nama) => ({ nama })), skipDuplicates: true })
+        : await prisma.jurusan.createMany({ data: newNames.map((nama) => ({ nama })), skipDuplicates: true });
+      return NextResponse.json({ created: result.count, existing: names.length - result.count }, { status: 201 });
+    }
+
+    if (action === "bulk-classes") {
+      if (!Array.isArray(data.classes) || data.classes.length < 1 || data.classes.length > 500) {
+        return NextResponse.json({ error: "Masukkan 1 sampai 500 baris kelas." }, { status: 400 });
+      }
+      let created = 0;
+      let existing = 0;
+      const issues: Array<{ row: number; reason: string }> = [];
+      for (const [index, raw] of data.classes.entries()) {
+        if (!raw || typeof raw !== "object") {
+          issues.push({ row: index + 1, reason: "Format baris tidak valid." });
+          continue;
+        }
+        const row = raw as Record<string, unknown>;
+        const input = {
+          jenjang: typeof row.jenjang === "string" ? row.jenjang.trim() : "",
+          jurusan: typeof row.jurusan === "string" ? row.jurusan.trim() : "",
+          tingkat: Number(row.tingkat),
+          rombel: typeof row.rombel === "string" ? row.rombel.trim() : "",
+        };
+        if (!input.jenjang || input.jenjang.length > 50 || !input.jurusan || input.jurusan.length > 150 ||
+          !Number.isInteger(input.tingkat) || input.tingkat < 1 || !input.rombel || input.rombel.length > 50) {
+          issues.push({ row: index + 1, reason: "Jenjang, jurusan, tingkat, atau rombel tidak valid." });
+          continue;
+        }
+        try {
+          const result = await prisma.$transaction((tx) => createClassStructure(tx, input));
+          if (result.created) created += 1;
+          else existing += 1;
+        } catch (error) {
+          if (error instanceof Error && error.message === "CLASS_LABEL_CONFLICT") {
+            issues.push({ row: index + 1, reason: "Label kelas sudah digunakan oleh struktur berbeda." });
+            continue;
+          }
+          throw error;
+        }
+      }
+      return NextResponse.json({ created, existing, issues }, { status: 201 });
     }
 
     if (action === "assign-teacher") {
@@ -80,30 +145,13 @@ export async function POST(request: Request) {
       if (!jenjang || jenjang.length > 50 || !jurusanName || jurusanName.length > 150 || !rombel || rombel.length > 50 || !Number.isInteger(tingkat) || tingkat < 1) {
         return NextResponse.json({ error: "Jenjang, jurusan, tingkat positif, dan rombel wajib diisi." }, { status: 400 });
       }
-      const label = `${tingkat} ${jurusanName} ${rombel}`;
-      const result = await prisma.$transaction(async (tx) => {
-        const jurusan = await tx.jurusan.upsert({
-          where: { nama: jurusanName },
-          create: { nama: jurusanName },
-          update: {},
-        });
-        const reference = await tx.kelasReferensi.upsert({
-          where: { label },
-          create: { label, jenjang, tingkat, rombel, jurusanId: jurusan.id },
-          update: {},
-        });
-        if (reference.jenjang !== jenjang || reference.tingkat !== tingkat ||
-          reference.rombel !== rombel || reference.jurusanId !== jurusan.id) {
-          throw new Error("CLASS_LABEL_CONFLICT");
-        }
-        const kelas = await tx.kelas.upsert({
-          where: { kelasReferensiId: reference.id },
-          create: { judul: label, kelasReferensiId: reference.id },
-          update: {},
-        });
-        return { kelas, reference };
-      });
-      return NextResponse.json({ ...result, label }, { status: 201 });
+      const result = await prisma.$transaction((tx) => createClassStructure(tx, {
+        jenjang,
+        jurusan: jurusanName,
+        tingkat,
+        rombel,
+      }));
+      return NextResponse.json({ ...result, label: result.label }, { status: 201 });
     }
 
     return NextResponse.json({ error: "Aksi tidak dikenali." }, { status: 400 });

@@ -58,7 +58,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           ...(role ? { role: role as Role } : {}),
           ...(status ? { status: status as StatusAkun } : {}),
         },
-        select: { id: true, nama: true, email: true, role: true, status: true, createdAt: true },
+        select: { id: true, nama: true, email: true, nis: true, nik: true, role: true, status: true, createdAt: true },
       });
     });
     if (!result) return NextResponse.json({ error: "Akun tidak ditemukan." }, { status: 404 });

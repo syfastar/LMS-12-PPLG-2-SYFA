@@ -25,7 +25,7 @@ export async function GET() {
 
   const users = await prisma.user.findMany({
     where: auth.user.role === "admin" ? { role: { in: [Role.SISWA, Role.GURU] } } : {},
-    select: { id: true, nama: true, email: true, role: true, status: true, createdAt: true },
+    select: { id: true, nama: true, email: true, nis: true, nik: true, role: true, status: true, createdAt: true },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
   return NextResponse.json({ users });
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
         ...(nik ? { nik } : {}),
         passwordSementara: false,
       },
-      select: { id: true, nama: true, email: true, role: true, status: true, createdAt: true },
+      select: { id: true, nama: true, email: true, nis: true, nik: true, role: true, status: true, createdAt: true },
     });
     return NextResponse.json({ user }, { status: 201 });
   } catch (error) {

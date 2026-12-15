@@ -87,6 +87,24 @@ jalankan `npm run db:bootstrap-super-admin`.
 Jangan masukkan kredensial database atau `SESSION_SECRET` ke source code, screenshot
 publik, atau GitHub. File environment lokal dikecualikan oleh `.gitignore`.
 
+## Impor dan ekspor data
+
+Menu Kelola Akun menerima impor `.xlsx` atau CSV UTF-8 untuk Siswa dan Guru
+(maksimal 5 MB dan 50 akun per file). Gunakan header `Nama`, `Email`, dan `NIS`
+untuk Siswa, atau `Nama`, `Email`, dan `NIK` untuk Guru. Kolom NIS/NIK sebaiknya
+diformat sebagai teks di spreadsheet agar nol di depan tetap terjaga. Akun baru
+mendapat password acak yang hanya ditampilkan setelah impor; unduh dan simpan
+kredensial tersebut dengan aman sebelum meninggalkan halaman.
+
+Menu Kelas & Rombel menerima impor `.xlsx` atau CSV UTF-8 untuk mapel, jurusan,
+serta kelas/rombel (maksimal 5 MB; 1000 baris nama atau 500 baris kelas). Header
+nama dapat berupa `Nama Mapel` atau `Nama Jurusan`; kelas memerlukan kolom
+`Jenjang`, `Jurusan`, `Tingkat` (angka), dan `Rombel`. Daftar akun, mapel,
+jurusan, dan kelas/rombel dapat diekspor sebagai CSV yang kompatibel dengan Excel.
+Pada detail asesmen, hasil Siswa juga dapat diekspor sebagai workbook Excel `.xlsx`.
+Tombol Cetak membuka dialog cetak browser; pilih **Save as PDF / Simpan sebagai PDF**
+untuk menyimpan rekap nilai menjadi PDF.
+
 ## Catatan
 
 - **Upload file** disimpan di tabel `berkas` (database), maksimal **4 MB** per file
