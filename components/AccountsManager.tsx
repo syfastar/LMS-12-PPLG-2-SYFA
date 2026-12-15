@@ -43,68 +43,125 @@ export default function AccountsManager({
   initialUsers,
   availableRombels,
   allowPrivilegedRoles,
+  currentUserId,
 }: {
   initialUsers: Account[];
   availableRombels: RombelOption[];
   allowPrivilegedRoles: boolean;
+  currentUserId: string;
 }) {
   const [users, setUsers] = useState(initialUsers);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [accountError, setAccountError] = useState("");
   const [importRole, setImportRole] = useState<"SISWA" | "GURU">("SISWA");
   const [credentialRole, setCredentialRole] = useState<"SISWA" | "GURU">("SISWA");
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [importIssues, setImportIssues] = useState<ImportIssue[]>([]);
   const [role, setRole] = useState("GURU");
+  const [roleFilter, setRoleFilter] = useState("SEMUA");
   const [kelasReferensiId, setKelasReferensiId] = useState("");
   const availableRoles = allowPrivilegedRoles
     ? roleOptions
     : roleOptions.filter(([value]) => value === "SISWA" || value === "GURU");
+  const visibleUsers = roleFilter === "SEMUA"
+    ? users
+    : users.filter((account) => account.role === roleFilter);
+  const roleFilterCount = (value: string) => users.filter((account) => account.role === value).length;
 
-  async function createAccount(event: FormEvent<HTMLFormElement>) {
+  function openCreateAccount() {
+    setEditingAccount(null);
+    setRole("GURU");
+    setKelasReferensiId("");
+    setAccountError("");
+    setError("");
+    setMessage("");
+    setModalOpen(true);
+  }
+
+  function openEditAccount(account: Account) {
+    setEditingAccount(account);
+    setRole(account.role);
+    setKelasReferensiId(account.kelasReferensiId || "");
+    setAccountError("");
+    setError("");
+    setMessage("");
+    setModalOpen(true);
+  }
+
+  async function saveAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     setSaving(true);
-    setMessage("");
+    setAccountError("");
     setError("");
-
-    const formData = new FormData(form);
-    const response = await fetch("/api/admin/accounts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.fromEntries(formData.entries())),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(payload.error || "Akun gagal dibuat.");
+    setMessage("");
+    try {
+      const formData = new FormData(form);
+      const values = Object.fromEntries([...formData.entries()].map(([key, value]) => [key, String(value)]));
+      const response = await fetch(editingAccount ? `/api/admin/accounts/${editingAccount.id}` : "/api/admin/accounts", {
+        method: editingAccount ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || `Akun gagal ${editingAccount ? "diperbarui" : "dibuat"}.`);
+      if (editingAccount) {
+        setUsers((current) => current.map((item) => item.id === editingAccount.id ? { ...item, ...payload.user } : item));
+        setMessage("Akun berhasil diperbarui.");
+      } else {
+        setUsers((current) => [payload.user, ...current]);
+        setMessage("Akun berhasil dibuat.");
+      }
+      form.reset();
+      setModalOpen(false);
+      setEditingAccount(null);
+    } catch (caught) {
+      setAccountError(caught instanceof Error ? caught.message : "Akun gagal disimpan.");
+    } finally {
       setSaving(false);
-      return;
     }
-    setUsers((current) => [payload.user, ...current]);
-    form.reset();
-    setRole("GURU");
-    setKelasReferensiId("");
-    setMessage("Akun berhasil dibuat.");
-    setSaving(false);
   }
 
   async function setStatus(account: Account) {
     const status = account.status === "AKTIF" ? "NONAKTIF" : "AKTIF";
     setError("");
     setMessage("");
-    const response = await fetch(`/api/admin/accounts/${account.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(payload.error || "Status akun gagal diubah.");
-      return;
+    try {
+      const response = await fetch(`/api/admin/accounts/${account.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Status akun gagal diubah.");
+      setUsers((current) => current.map((item) => item.id === account.id ? { ...item, ...payload.user } : item));
+      setMessage(`Akun ${account.nama} berhasil ${status === "AKTIF" ? "diaktifkan" : "dinonaktifkan"}.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Status akun gagal diubah.");
     }
-    setUsers((current) => current.map((item) => item.id === account.id ? { ...item, ...payload.user } : item));
+  }
+
+  async function deleteAccount(account: Account) {
+    if (!window.confirm(`Hapus akun ${account.nama} (${account.email})? Akun dengan riwayat pembelajaran tidak dapat dihapus; nonaktifkan akun tersebut agar riwayatnya tetap tersimpan.`)) return;
+    setError("");
+    setMessage("");
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/admin/accounts/${account.id}`, { method: "DELETE" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Akun gagal dihapus.");
+      setUsers((current) => current.filter((item) => item.id !== account.id));
+      setMessage(`Akun ${account.nama} berhasil dihapus.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Akun gagal dihapus.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function importAccounts(event: FormEvent<HTMLFormElement>) {
@@ -151,70 +208,108 @@ export default function AccountsManager({
     downloadCsv(
       "daftar-akun.csv",
       ["Nama", "Email", "Role", "NIS", "NIP", "Kelas/Rombel", "Status", "Dibuat"],
-      users.map((item) => [item.nama, item.email, item.role, item.nis, item.nip, item.kelasReferensi?.label, item.status, item.createdAt]),
+      visibleUsers.map((item) => [item.nama, item.email, item.role, item.nis, item.nip, item.kelasReferensi?.label, item.status, item.createdAt]),
     );
   }
 
   return (
     <div className="space-y-6">
-      <form onSubmit={createAccount} className="grid gap-4 rounded-xl border bg-white p-5 md:grid-cols-2">
-        <label className="text-sm">Nama
-          <input name="nama" required maxLength={150} className="mt-1 w-full rounded-lg border px-3 py-2" />
-        </label>
-        <label className="text-sm">Email login
-          <input name="email" type="email" required maxLength={191} className="mt-1 w-full rounded-lg border px-3 py-2" />
-        </label>
-        <label className="text-sm">Role
-          <select name="role" value={role} onChange={(event) => { setRole(event.target.value); setKelasReferensiId(""); }} className="mt-1 w-full rounded-lg border px-3 py-2">
-            {availableRoles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        {role === "SISWA" && <label className="text-sm">NIS
-          <input name="nis" required maxLength={30} className="mt-1 w-full rounded-lg border px-3 py-2" />
-        </label>}
-        {role === "SISWA" && <label className="text-sm">Kelas / Rombel
-          <select
-            name="kelasReferensiId"
-            value={kelasReferensiId}
-            onChange={(event) => setKelasReferensiId(event.target.value)}
-            required
-            className="mt-1 w-full rounded-lg border bg-white px-3 py-2"
-          >
-            <option value="">Pilih kelas / rombel</option>
-            {availableRombels.map((rombel) => (
-              <option key={rombel.id} value={rombel.id}>
-                {rombel.label} · {rombel.jenjang}{rombel.kelas ? "" : " · kelas belum dibuat"}
-              </option>
-            ))}
-          </select>
-          <span className="mt-1 block text-xs text-gray-500">
-            {availableRombels.length
-              ? "Siswa akan otomatis masuk ke kelas pembelajaran jika kelasnya sudah dibuat."
-              : "Belum ada rombel. Tambahkan rombel terlebih dahulu sebelum membuat akun siswa."}
-          </span>
-        </label>}
-        {role === "GURU" && <label className="text-sm">NIP
-          <input name="nip" required maxLength={30} className="mt-1 w-full rounded-lg border px-3 py-2" />
-        </label>}
-        <label className="text-sm">Password awal (minimal 12 karakter)
-          <input name="password" type="password" required minLength={12} maxLength={200} autoComplete="new-password" className="mt-1 w-full rounded-lg border px-3 py-2" />
-        </label>
-        <div className="flex items-end">
-          <button disabled={saving} className="rounded-lg bg-brand px-5 py-2.5 font-medium text-white disabled:opacity-50">
-            {saving ? "Menyimpan..." : "Buat akun"}
-          </button>
+      {(error || message) && (
+        <p role={error ? "alert" : "status"} className={`rounded-lg border p-3 text-sm ${error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>
+          {error || message}
+        </p>
+      )}
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <button type="button" aria-label="Tutup formulir akun" onClick={() => setModalOpen(false)} className="absolute inset-0 bg-black/50" />
+          <section role="dialog" aria-modal="true" aria-labelledby="account-modal-title" className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7 dark:bg-gray-800">
+            <header className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-brand">{editingAccount ? "Perbarui data" : "Akun baru"}</p>
+                <h2 id="account-modal-title" className="mt-1 text-xl font-semibold">{editingAccount ? `Ubah akun ${editingAccount.nama}` : "Buat akun"}</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Lengkapi informasi akun pada formulir ini.</p>
+              </div>
+              <button type="button" onClick={() => setModalOpen(false)} aria-label="Tutup" className="rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-700">Tutup</button>
+            </header>
+            <form onSubmit={saveAccount} className="grid gap-4 sm:grid-cols-2">
+              <label className="text-sm">Nama
+                <input name="nama" defaultValue={editingAccount?.nama || ""} required maxLength={150} className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+              </label>
+              <label className="text-sm">Email login
+                <input name="email" type="email" defaultValue={editingAccount?.email || ""} required maxLength={191} className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+              </label>
+              {editingAccount ? (
+                <div className="text-sm">
+                  <span className="block">Role</span>
+                  <span className="mt-1 block rounded-lg border bg-gray-50 px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900">{editingAccount.role}</span>
+                </div>
+              ) : (
+                <label className="text-sm">Role
+                  <select name="role" value={role} onChange={(event) => { setRole(event.target.value); setKelasReferensiId(""); }} className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900">
+                    {availableRoles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+              )}
+              {role === "SISWA" && <>
+                <label className="text-sm">NIS
+                  <input name="nis" defaultValue={editingAccount?.nis || ""} required maxLength={30} className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+                </label>
+                <label className="text-sm">Kelas / Rombel
+                  <select
+                    name="kelasReferensiId"
+                    value={kelasReferensiId}
+                    onChange={(event) => setKelasReferensiId(event.target.value)}
+                    required
+                    className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900"
+                  >
+                    <option value="">Pilih kelas / rombel</option>
+                    {availableRombels.map((rombel) => (
+                      <option key={rombel.id} value={rombel.id}>
+                        {rombel.label} · {rombel.jenjang}{rombel.kelas ? "" : " · kelas belum dibuat"}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="mt-1 block text-xs text-gray-500">
+                    {availableRombels.length
+                      ? "Siswa akan masuk otomatis ke kelas pembelajaran jika kelasnya sudah dibuat."
+                      : "Belum ada rombel. Tambahkan rombel terlebih dahulu."}
+                  </span>
+                </label>
+              </>}
+              {role === "GURU" && <label className="text-sm">NIP
+                <input name="nip" defaultValue={editingAccount?.nip || ""} required maxLength={30} className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+              </label>}
+              {!editingAccount && <label className="text-sm">Password awal (minimal 12 karakter)
+                <input name="password" type="password" required minLength={12} maxLength={200} autoComplete="new-password" className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+              </label>}
+              {editingAccount && <label className="text-sm">Password baru (opsional)
+                <input name="password" type="password" minLength={12} maxLength={200} autoComplete="new-password" className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+              </label>}
+              {accountError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 sm:col-span-2">{accountError}</p>}
+              <div className="flex justify-end gap-2 border-t pt-4 sm:col-span-2 dark:border-gray-700">
+                <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border px-4 py-2.5 text-sm dark:border-gray-600">Batal</button>
+                <button disabled={saving} className="rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50">
+                  {saving ? "Menyimpan..." : editingAccount ? "Simpan perubahan" : "Buat akun"}
+                </button>
+              </div>
+            </form>
+          </section>
         </div>
-        {error && <p role="alert" className="text-sm text-status-pending md:col-span-2">{error}</p>}
-        {message && <p role="status" className="text-sm text-status-done md:col-span-2">{message}</p>}
-      </form>
+      )}
 
       <section className="space-y-4 rounded-xl border bg-white p-5">
-        <div>
-          <h2 className="font-semibold">Impor akun dari spreadsheet</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            File .xlsx atau .csv, maksimal 5 MB dan {importRole === "SISWA" ? "50 siswa" : "50 guru"} per impor.
-            Email dan {importRole === "SISWA" ? "NIS" : "NIP"} wajib tersedia.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Impor akun dari spreadsheet</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              File .xlsx atau .csv, maksimal 5 MB dan {importRole === "SISWA" ? "50 siswa" : "50 guru"} per impor.
+              Email dan {importRole === "SISWA" ? "NIS" : "NIP"} wajib tersedia.
+            </p>
+          </div>
+          <button type="button" onClick={openCreateAccount} className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark">
+            Buat akun manual
+          </button>
         </div>
         <form onSubmit={importAccounts} className="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-end">
           <label className="text-sm">Jenis akun
@@ -240,8 +335,6 @@ export default function AccountsManager({
           Untuk Siswa, kolom Kelas/Rombel berisi nama rombel yang terdaftar.
           Password acak ditampilkan satu kali setelah akun berhasil dibuat.
         </p>
-        {error && <p role="alert" className="text-sm text-status-pending">{error}</p>}
-        {message && <p role="status" className="text-sm text-status-done">{message}</p>}
         {importIssues.length > 0 && (
           <ul className="max-h-48 list-inside list-disc overflow-auto rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
             {importIssues.map((item) => <li key={`${item.row}-${item.reason}`}>Baris {item.row}: {item.reason}</li>)}
@@ -269,33 +362,75 @@ export default function AccountsManager({
       </section>
 
       <div className="overflow-x-auto rounded-xl border bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <h2 className="font-semibold">Daftar akun</h2>
-          <button type="button" onClick={downloadAccountList} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">
-            Ekspor daftar CSV
-          </button>
+        <div className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Daftar akun</h2>
+              <p className="mt-1 text-xs text-gray-500">{visibleUsers.length} dari {users.length} akun</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={downloadAccountList} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">
+                Ekspor CSV
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter akun berdasarkan role">
+            <button
+              type="button"
+              onClick={() => setRoleFilter("SEMUA")}
+              aria-pressed={roleFilter === "SEMUA"}
+              className={`rounded-full px-3 py-1.5 text-sm ${roleFilter === "SEMUA" ? "bg-brand text-white" : "border text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"}`}
+            >
+              Semua ({users.length})
+            </button>
+            {availableRoles.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setRoleFilter(value)}
+                aria-pressed={roleFilter === value}
+                className={`rounded-full px-3 py-1.5 text-sm ${roleFilter === value ? "bg-brand text-white" : "border text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"}`}
+              >
+                {label} ({roleFilterCount(value)})
+              </button>
+            ))}
+          </div>
         </div>
         <table className="w-full min-w-[850px] text-left text-sm">
           <thead className="bg-gray-50 text-xs text-gray-500">
             <tr><th className="p-3">Nama</th><th className="p-3">Email</th><th className="p-3">NIS/NIP</th><th className="p-3">Kelas/Rombel</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Aksi</th></tr>
           </thead>
           <tbody>
-            {users.map((account) => (
+            {visibleUsers.map((account) => (
               <tr key={account.id} className="border-t">
                 <td className="p-3">{account.nama}</td>
                 <td className="p-3">{account.email}</td>
                 <td className="p-3">{account.nis || account.nip || "—"}</td>
                 <td className="p-3">{account.kelasReferensi?.label || "—"}</td>
-                <td className="p-3">{account.role}</td>
+                <td className="p-3">{roleOptions.find(([value]) => value === account.role)?.[1] || account.role}</td>
                 <td className="p-3">{account.status}</td>
                 <td className="p-3">
-                  <button type="button" onClick={() => setStatus(account)} className="rounded border px-3 py-1 hover:bg-gray-50">
-                    {account.status === "AKTIF" ? "Nonaktifkan" : "Aktifkan"}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => openEditAccount(account)} className="rounded border px-3 py-1 hover:bg-gray-50">
+                      Ubah
+                    </button>
+                    <button type="button" onClick={() => setStatus(account)} className="rounded border px-3 py-1 hover:bg-gray-50">
+                      {account.status === "AKTIF" ? "Nonaktifkan" : "Aktifkan"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving || account.id === currentUserId}
+                      title={account.id === currentUserId ? "Akun yang sedang digunakan tidak dapat dihapus" : undefined}
+                      onClick={() => deleteAccount(account)}
+                      className="rounded border border-red-200 px-3 py-1 text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Hapus
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
-            {users.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-gray-500">Belum ada akun.</td></tr>}
+            {visibleUsers.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-gray-500">{users.length ? "Tidak ada akun pada filter ini." : "Belum ada akun."}</td></tr>}
           </tbody>
         </table>
       </div>

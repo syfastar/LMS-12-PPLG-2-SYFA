@@ -30,7 +30,7 @@ export default async function PrismaAccountsPage({ role }: { role: "admin" | "su
       <p className="mb-6 text-gray-500">
         {role === "admin"
           ? "Admin hanya dapat mengelola akun Siswa dan Guru."
-          : "Super Admin dapat mengelola seluruh role; penghapusan akun dinonaktifkan agar riwayat belajar tetap terjaga."}
+          : "Super Admin dapat mengelola semua akun. Akun dengan riwayat belajar tidak dapat dihapus agar data tetap terjaga."}
       </p>
       <AccountsManager
         initialUsers={users.map((account) => ({ ...account, createdAt: account.createdAt.toISOString() }))}
@@ -41,6 +41,7 @@ export default async function PrismaAccountsPage({ role }: { role: "admin" | "su
           kelas: rombel.kelas?.judul || null,
         }))}
         allowPrivilegedRoles={role === "super_admin"}
+        currentUserId={String(user.id)}
       />
       <p className="mt-4 text-xs text-gray-500">Akun yang sedang login: {user.nama}</p>
     </main>
