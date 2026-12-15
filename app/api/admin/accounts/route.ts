@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { getApiUser } from "@/lib/session";
 import { canManageAccountRole } from "@/lib/permissions";
+import { parseTeacherAssignments } from "@/lib/teacherAssignments";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +35,17 @@ export async function GET() {
       role: true,
       status: true,
       createdAt: true,
+      jenisKelamin: true,
       kelasReferensiId: true,
       kelasReferensi: { select: { id: true, label: true } },
+      kelasGuruMapel: {
+        select: {
+          kelasId: true,
+          mapelId: true,
+          kelas: { select: { judul: true, kelasReferensi: { select: { label: true } } } },
+          mapel: { select: { nama: true } },
+        },
+      },
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
@@ -57,7 +67,9 @@ export async function POST(request: Request) {
   const role = typeof data.role === "string" ? data.role : "";
   const nis = typeof data.nis === "string" ? data.nis.trim() : "";
   const nip = typeof data.nip === "string" ? data.nip.trim() : "";
+  const jenisKelamin = typeof data.jenisKelamin === "string" ? data.jenisKelamin : "";
   const kelasReferensiId = typeof data.kelasReferensiId === "string" ? data.kelasReferensiId.trim() : "";
+  const parsedAssignments = parseTeacherAssignments(data.teacherAssignments, role === Role.GURU);
 
   if (!nama || nama.length > 150) {
     return NextResponse.json({ error: "Nama wajib diisi (maksimal 150 karakter)." }, { status: 400 });
@@ -70,6 +82,15 @@ export async function POST(request: Request) {
   }
   if (!canManageAccountRole(auth.user.role, role)) {
     return NextResponse.json({ error: "Admin hanya dapat membuat akun Siswa atau Guru." }, { status: 403 });
+  }
+  if (parsedAssignments.error) {
+    return NextResponse.json({ error: parsedAssignments.error }, { status: 400 });
+  }
+  if (role !== Role.GURU && parsedAssignments.assignments?.length) {
+    return NextResponse.json({ error: "Penugasan kelas/mapel hanya dapat diberikan kepada Guru." }, { status: 400 });
+  }
+  if (jenisKelamin !== "PRIA" && jenisKelamin !== "PEREMPUAN") {
+    return NextResponse.json({ error: "Pilih jenis kelamin Pria atau Perempuan." }, { status: 400 });
   }
   if (password.length < 12 || password.length > 200) {
     return NextResponse.json({ error: "Password harus berisi 12 sampai 200 karakter." }, { status: 400 });
@@ -89,6 +110,15 @@ export async function POST(request: Request) {
 
   try {
     const user = await prisma.$transaction(async (tx) => {
+      const assignments = parsedAssignments.assignments || [];
+      if (assignments.length) {
+        const [classCount, subjectCount] = await Promise.all([
+          tx.kelas.count({ where: { id: { in: assignments.map(({ kelasId }) => kelasId) } } }),
+          tx.mapel.count({ where: { id: { in: assignments.map(({ mapelId }) => mapelId) } } }),
+        ]);
+        if (classCount !== new Set(assignments.map(({ kelasId }) => kelasId)).size ||
+          subjectCount !== new Set(assignments.map(({ mapelId }) => mapelId)).size) return null;
+      }
       const reference = role === Role.SISWA
         ? await tx.kelasReferensi.findUnique({
           where: { id: kelasReferensiId },
@@ -103,11 +133,26 @@ export async function POST(request: Request) {
           email,
           password: hashPassword(password),
           role: role as Role,
+          jenisKelamin,
           ...(nis ? { nis } : {}),
           ...(role === Role.GURU ? { nip } : {}),
           ...(role === Role.SISWA ? { kelasReferensiId } : {}),
           passwordSementara: false,
         },
+        select: { id: true },
+      });
+      if (assignments.length) {
+        await tx.kelasGuruMapel.createMany({
+          data: assignments.map((assignment) => ({ ...assignment, guruId: created.id })),
+        });
+      }
+      if (reference?.kelas) {
+        await tx.kelasSiswa.create({
+          data: { kelasId: reference.kelas.id, siswaId: created.id },
+        });
+      }
+      return tx.user.findUniqueOrThrow({
+        where: { id: created.id },
         select: {
           id: true,
           nama: true,
@@ -117,18 +162,21 @@ export async function POST(request: Request) {
           role: true,
           status: true,
           createdAt: true,
+          jenisKelamin: true,
           kelasReferensiId: true,
           kelasReferensi: { select: { id: true, label: true } },
+          kelasGuruMapel: {
+            select: {
+              kelasId: true,
+              mapelId: true,
+              kelas: { select: { judul: true, kelasReferensi: { select: { label: true } } } },
+              mapel: { select: { nama: true } },
+            },
+          },
         },
       });
-      if (reference?.kelas) {
-        await tx.kelasSiswa.create({
-          data: { kelasId: reference.kelas.id, siswaId: created.id },
-        });
-      }
-      return created;
     });
-    if (!user) return NextResponse.json({ error: "Kelas/rombel yang dipilih tidak ditemukan." }, { status: 400 });
+    if (!user) return NextResponse.json({ error: "Kelas, rombel, atau mata pelajaran yang dipilih tidak ditemukan." }, { status: 400 });
     return NextResponse.json({ user }, { status: 201 });
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {

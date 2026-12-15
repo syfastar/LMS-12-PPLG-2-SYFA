@@ -26,7 +26,8 @@ export default async function PrismaClassDetailPage({ classId }: { classId: stri
 
   const canManageClass = user.role === "admin" || user.role === "super_admin";
   const canManageContent = user.role === "super_admin" || user.role === "guru";
-  const includeActivities = user.role !== "admin";
+  const canViewActivities = canManageClass || canManageContent ||
+    user.role === "kepsek" || user.role === "kurikulum" || user.role === "siswa";
   const studentFilter = user.role === "siswa"
     ? { role: Role.SISWA, status: StatusAkun.AKTIF }
     : { role: Role.SISWA };
@@ -73,7 +74,7 @@ export default async function PrismaClassDetailPage({ classId }: { classId: stri
   const basePath = user.role === "super_admin" ? "/super-admin" : `/${user.role}`;
   const activities: ClassActivity[] = [];
 
-  if (includeActivities) {
+  if (canViewActivities) {
     const [posts, materials, tasks, assessments] = await Promise.all([
       prisma.pengumuman.findMany({
         where: { kelasId: kelas.id },
@@ -92,7 +93,7 @@ export default async function PrismaClassDetailPage({ classId }: { classId: stri
           kelasId: kelas.id,
           ...(user.role === "siswa" ? { tugas: { publishedAt: { not: null } } } : {}),
         },
-        include: { tugas: { include: { guru: { select: { nama: true } }, mapel: { select: { nama: true } } } } },
+        include: { tugas: { include: { guru: { select: { nama: true } }, mapel: { select: { nama: true } }, lampiran: { select: { url: true, judul: true }, take: 1 } } } },
         orderBy: { tugas: { createdAt: "desc" } },
         take: 20,
       }),
@@ -144,8 +145,8 @@ export default async function PrismaClassDetailPage({ classId }: { classId: stri
         author: item.tugas.guru.nama,
         createdAt: item.tugas.createdAt.toISOString(),
         deadline: item.tugas.deadlineAt?.toISOString() || null,
-        href: user.role === "siswa" ? "/siswa/tugas" : `${basePath}/tugas/${item.tugas.id}`,
-        fileUrl: null,
+        href: user.role === "siswa" ? "/siswa/tugas" : user.role === "admin" ? null : `${basePath}/tugas/${item.tugas.id}`,
+        fileUrl: item.tugas.lampiran[0]?.url || null,
       });
     }
     for (const item of assessments) {
@@ -158,7 +159,7 @@ export default async function PrismaClassDetailPage({ classId }: { classId: stri
         author: item.asesmen.guru.nama,
         createdAt: item.asesmen.createdAt.toISOString(),
         deadline: item.asesmen.deadlineAt?.toISOString() || null,
-        href: user.role === "siswa" ? `/siswa/ujian/${item.asesmen.id}` : `${basePath}/asesmen/${item.asesmen.id}`,
+        href: user.role === "siswa" ? `/siswa/ujian/${item.asesmen.id}` : user.role === "admin" ? null : `${basePath}/asesmen/${item.asesmen.id}`,
         fileUrl: null,
       });
     }
@@ -216,7 +217,7 @@ export default async function PrismaClassDetailPage({ classId }: { classId: stri
         unlinkedStudents={unlinkedStudents}
       />
 
-      {includeActivities ? (
+      {canViewActivities ? (
         <PrismaClassActivity activities={activities} />
       ) : (
         <p className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">

@@ -16,7 +16,7 @@ function parseAnswerDraft(value: string | null): Record<string, number | number[
   }
 }
 
-async function getStudentClassIds(userId: string) {
+export async function getStudentClassIds(userId: string) {
   const [memberships, account] = await Promise.all([
     prisma.kelasSiswa.findMany({ where: { siswaId: userId }, select: { kelasId: true } }),
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { kelasReferensiId: true } }),
@@ -56,7 +56,7 @@ export async function getPrismaStudentMaterials(userId: string) {
     judul: row.judul,
     mataPelajaran: row.mapel?.nama || "—",
     kelas: row.kelasTujuan.map(({ kelas }) => kelas.judul).join(", ") || "Akses khusus",
-    ukuranFile: row.tipe,
+    ukuranFile: row.tipe === "LINK" ? "Tautan" : "File",
     fileUrl: row.url,
     tanggalUpload: row.createdAt.toISOString(),
   }));
@@ -75,6 +75,7 @@ export async function getPrismaStudentTasks(userId: string) {
     include: {
       mapel: { select: { nama: true } },
       submission: { where: { actorId: userId }, select: { status: true, nilai: true } },
+      lampiran: { select: { url: true, judul: true }, take: 1 },
     },
     orderBy: { deadlineAt: "asc" },
   });
@@ -86,6 +87,8 @@ export async function getPrismaStudentTasks(userId: string) {
     deadline: row.deadlineAt?.toISOString() || null,
     status: row.submission[0]?.status || "Belum Dikumpulkan",
     nilai: row.submission[0]?.nilai ?? null,
+    fileUrl: row.lampiran[0]?.url || null,
+    fileName: row.lampiran[0]?.judul || null,
   }));
 }
 

@@ -10,6 +10,8 @@ type Task = {
   deadline: string | null;
   status: string;
   nilai: number | null;
+  fileUrl: string | null;
+  fileName: string | null;
 };
 
 function formatDeadline(value: string | null) {
@@ -63,9 +65,14 @@ export default function PrismaTaskList({ initialTasks }: { initialTasks: Task[] 
               </button>
             ) : <span className="rounded-full bg-gray-100 px-3 py-1 text-xs">{task.status}</span>}
           </div>
+          {task.deskripsi && <p className="mt-3 whitespace-pre-wrap text-sm text-gray-600">{task.deskripsi}</p>}
+          {task.fileUrl && (
+            <a href={task.fileUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex text-sm font-medium text-brand underline underline-offset-2">
+              Buka lampiran{task.fileName ? `: ${task.fileName}` : ""}
+            </a>
+          )}
           {openId === task.id && (
             <form onSubmit={(event) => submit(event, task.id)} className="mt-4 border-t pt-4">
-              {task.deskripsi && <p className="mb-3 whitespace-pre-wrap text-sm text-gray-600">{task.deskripsi}</p>}
               <label className="block text-sm">
                 Jawaban atau tautan
                 <textarea required maxLength={20000} rows={4} value={answers[task.id] || ""}

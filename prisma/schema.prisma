@@ -76,6 +76,7 @@ model User {
   asesmenAccess    SiswaAsesmenAccess[]
   laporanReset     LaporanResetPassword[]
   loginAktivitas   LoginAktivitas[]
+  berkasUnggah     BerkasPrisma[]
 
   @@index([role, status])
   @@index([kelasReferensiId])
@@ -432,6 +433,21 @@ model JawabanOpsi {
   opsiJawaban    OpsiJawaban  @relation(fields: [opsiJawabanId], references: [id], onDelete: Restrict)
 
   @@unique([jawabanSiswaId, opsiJawabanId])
+}
+
+model BerkasPrisma {
+  id           String   @id @default(cuid())
+  namaFile     String   @map("nama_file") @db.VarChar(200)
+  mime         String   @db.VarChar(150)
+  ukuran       Int
+  data         Bytes    @db.MediumBlob
+  uploaderId   String   @map("uploader_id")
+  uploaderRole Role     @map("uploader_role")
+  createdAt    DateTime @default(now()) @map("created_at")
+  uploader     User     @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+
+  @@index([uploaderId, createdAt])
+  @@map("berkas_prisma")
 }
 
 model LaporanResetPassword {

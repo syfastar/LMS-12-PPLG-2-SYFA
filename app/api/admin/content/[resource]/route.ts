@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { StatusAsesmen, TipeAsesmen } from "@prisma/client";
+import { Role, StatusAsesmen, TipeAsesmen } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getApiUser } from "@/lib/session";
 import { canManageLearningContent } from "@/lib/permissions";
+import { getUploadMime, MAX_UPLOAD_BYTES, safeUploadFileName } from "@/lib/fileUploads";
 
 export const dynamic = "force-dynamic";
 type ContentResource = "materi" | "tugas" | "asesmen";
@@ -65,9 +66,39 @@ export async function POST(request: Request, context: { params: Promise<{ resour
   const { resource } = await context.params;
   if (!isContentResource(resource)) return NextResponse.json({ error: "Resource tidak ditemukan." }, { status: 404 });
 
-  const body: unknown = await request.json().catch(() => null);
-  if (!body || typeof body !== "object") return NextResponse.json({ error: "Data tidak valid." }, { status: 400 });
-  const data = body as Record<string, unknown>;
+  let data: Record<string, unknown>;
+  let file: File | null = null;
+  if (request.headers.get("content-type")?.includes("multipart/form-data")) {
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return NextResponse.json({ error: "Formulir konten tidak valid." }, { status: 400 });
+    }
+    const stringValue = (key: string) => {
+      const value = form.get(key);
+      return typeof value === "string" ? value : "";
+    };
+    const classIds = form.getAll("kelasIds").filter((value): value is string => typeof value === "string");
+    data = {
+      judul: stringValue("judul"),
+      deskripsi: stringValue("deskripsi"),
+      mapelId: stringValue("mapelId"),
+      kelasIds: classIds,
+      publishedAt: stringValue("publishedAt"),
+      deadlineAt: stringValue("deadlineAt"),
+      tipe: stringValue("tipe"),
+      durasiMenit: stringValue("durasiMenit"),
+      attachmentType: stringValue("attachmentType"),
+      attachmentUrl: stringValue("attachmentUrl"),
+    };
+    const candidate = form.get("file");
+    if (candidate instanceof File && candidate.size > 0) file = candidate;
+  } else {
+    const body: unknown = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") return NextResponse.json({ error: "Data tidak valid." }, { status: 400 });
+    data = body as Record<string, unknown>;
+  }
   const title = text(data.judul, 255);
   const description = text(data.deskripsi ?? data.isi, 20000);
   const mapelId = text(data.mapelId, 191) || null;
@@ -94,6 +125,9 @@ export async function POST(request: Request, context: { params: Promise<{ resour
     return NextResponse.json({ error: "Kelas atau mata pelajaran tidak ditemukan." }, { status: 400 });
   }
 
+  if (auth.user.role === "guru" && !mapelId) {
+    return NextResponse.json({ error: "Guru harus memilih mata pelajaran yang ditugaskan." }, { status: 400 });
+  }
   if (auth.user.role === "guru") {
     const assigned = await prisma.kelasGuruMapel.findMany({
       where: {
@@ -112,31 +146,92 @@ export async function POST(request: Request, context: { params: Promise<{ resour
   try {
     const accessToken = randomBytes(24).toString("base64url");
     const targets = classIds.map((kelasId) => ({ kelas: { connect: { id: kelasId } } }));
-    if (resource === "materi") {
-      const tipe = text(data.tipe, 50) || "LINK";
-      const url = text(data.url, 1000);
-      if (!/^(https:\/\/\S+|\/api\/berkas\/\d+)$/.test(url)) {
-        return NextResponse.json({ error: "URL materi harus HTTPS atau tautan berkas Lumina." }, { status: 400 });
+    let attachmentType = text(data.attachmentType ?? data.tipe, 50) || "LINK";
+    let attachmentUrl = text(data.attachmentUrl ?? data.url, 1000);
+    if (resource === "materi" || resource === "tugas") {
+      if (attachmentType !== "LINK" && attachmentType !== "FILE") {
+        return NextResponse.json({ error: "Pilih file atau tautan untuk lampiran." }, { status: 400 });
       }
-      const result = await prisma.materi.create({
-        data: {
-          guruId: auth.user.id, accessToken, judul: title, tipe, url,
-          deskripsi: description || null, mapelId,
-          kelasTujuan: { create: targets },
-        },
-        select: { id: true, judul: true },
+      if (file && (attachmentType !== "FILE" || attachmentUrl)) {
+        return NextResponse.json({ error: "Pilih satu sumber lampiran saja: file atau tautan." }, { status: 400 });
+      }
+      if (attachmentType === "LINK" && attachmentUrl && !/^https:\/\/\S+$/i.test(attachmentUrl)) {
+        return NextResponse.json({ error: "Tautan lampiran harus menggunakan HTTPS." }, { status: 400 });
+      }
+      if (attachmentType === "FILE" && !file && attachmentUrl && !/^\/api\/berkas\/[\w-]+$/.test(attachmentUrl)) {
+        return NextResponse.json({ error: "File lampiran tidak valid." }, { status: 400 });
+      }
+      if (resource === "materi" && !file && !attachmentUrl) {
+        return NextResponse.json({ error: "Pilih file materi atau masukkan tautannya." }, { status: 400 });
+      }
+    } else if (file) {
+      return NextResponse.json({ error: "Asesmen tidak menerima lampiran file." }, { status: 400 });
+    }
+    const fileName = file ? safeUploadFileName(file.name) : null;
+    const fileMime = file && fileName ? getUploadMime(fileName) : null;
+    if (file && file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ error: "Ukuran file maksimal 4 MB." }, { status: 413 });
+    }
+    if (file && !fileMime) {
+      return NextResponse.json({ error: "Format file tidak didukung." }, { status: 400 });
+    }
+
+    if (resource === "materi") {
+      const result = await prisma.$transaction(async (tx) => {
+        if (file && fileName && fileMime) {
+          const stored = await tx.berkasPrisma.create({
+            data: {
+              namaFile: fileName,
+              mime: fileMime,
+              ukuran: file.size,
+              data: Buffer.from(await file.arrayBuffer()),
+              uploaderId: auth.user.id,
+              uploaderRole: auth.user.role === "guru" ? Role.GURU : Role.SUPER_ADMIN,
+            },
+            select: { id: true },
+          });
+          attachmentUrl = `/api/berkas/${stored.id}`;
+        }
+        return tx.materi.create({
+          data: {
+            guruId: auth.user.id, accessToken, judul: title,
+            tipe: attachmentType, url: attachmentUrl,
+            deskripsi: description || null, mapelId,
+            kelasTujuan: { create: targets },
+          },
+          select: { id: true, judul: true },
+        });
       });
       return NextResponse.json({ content: result }, { status: 201 });
     }
 
     if (resource === "tugas") {
-      const result = await prisma.tugas.create({
-        data: {
-          guruId: auth.user.id, accessToken, judul: title,
-          isi: description || null, mapelId, publishedAt: publishedAt || new Date(), deadlineAt,
-          kelasTujuan: { create: targets },
-        },
-        select: { id: true, judul: true },
+      const result = await prisma.$transaction(async (tx) => {
+        if (file && fileName && fileMime) {
+          const stored = await tx.berkasPrisma.create({
+            data: {
+              namaFile: fileName,
+              mime: fileMime,
+              ukuran: file.size,
+              data: Buffer.from(await file.arrayBuffer()),
+              uploaderId: auth.user.id,
+              uploaderRole: auth.user.role === "guru" ? Role.GURU : Role.SUPER_ADMIN,
+            },
+            select: { id: true },
+          });
+          attachmentUrl = `/api/berkas/${stored.id}`;
+        }
+        return tx.tugas.create({
+          data: {
+            guruId: auth.user.id, accessToken, judul: title,
+            isi: description || null, mapelId, publishedAt: publishedAt || new Date(), deadlineAt,
+            ...(attachmentUrl ? {
+              lampiran: { create: { tipe: attachmentType, url: attachmentUrl, judul: fileName } },
+            } : {}),
+            kelasTujuan: { create: targets },
+          },
+          select: { id: true, judul: true },
+        });
       });
       return NextResponse.json({ content: result }, { status: 201 });
     }

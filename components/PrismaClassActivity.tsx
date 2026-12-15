@@ -57,17 +57,17 @@ export default function PrismaClassActivity({ activities }: { activities: ClassA
       <div className="border-b border-gray-100 p-5 dark:border-gray-700">
         <h2 className="text-lg font-semibold">Aktivitas Kelas</h2>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Pengumuman dan konten yang memang ditujukan untuk kelas ini.</p>
-        <div className="mt-4 flex flex-wrap gap-2" aria-label="Filter aktivitas kelas">
+        <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 sm:grid-cols-5 dark:bg-gray-900" aria-label="Filter aktivitas kelas">
           {filters.map((item) => (
             <button
               key={item.value}
               type="button"
               onClick={() => setFilter(item.value)}
               aria-pressed={filter === item.value}
-              className={`rounded-full px-3 py-1.5 text-sm ${
+              className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                 filter === item.value
-                  ? "bg-brand text-white"
-                  : "border border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                  ? "bg-brand text-white shadow-sm"
+                  : "text-gray-600 hover:bg-white dark:text-gray-300 dark:hover:bg-gray-800"
               }`}
             >
               {item.label}

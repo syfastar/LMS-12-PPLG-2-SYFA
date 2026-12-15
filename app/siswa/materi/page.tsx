@@ -42,7 +42,7 @@ export default async function MateriPage() {
                 rel="noreferrer"
                 className="shrink-0 bg-brand text-white text-sm px-4 py-2 rounded-lg hover:bg-brand-dark"
               >
-                ↓ Unduh
+                {m.ukuranFile === "Tautan" ? "Buka tautan" : "↓ Unduh"}
               </a>
             </div>
           ))}

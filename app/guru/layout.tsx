@@ -3,7 +3,7 @@ import StaffPortalShell from "@/components/StaffPortalShell";
 
 const items = [
   { href: "/guru/dashboard", label: "Dashboard" },
-  { href: "/guru/kelas", label: "Kelas Saya" },
+  { href: "/guru/kelas", label: "Kelas & Rombel Saya" },
   { href: "/guru/materi", label: "Materi" },
   { href: "/guru/tugas", label: "Tugas" },
   { href: "/guru/penilaian", label: "Penilaian Tugas" },

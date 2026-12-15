@@ -31,7 +31,11 @@ export default async function StaffResourcePage({ resource }: { resource: string
     const canCreateContent = ["materi", "tugas", "asesmen"].includes(resource) &&
       ["admin", "super_admin", "guru"].includes(user.role);
     const canReadContent = modernResourcePermissions[user.role]?.includes(resource) || false;
-    let options = { classes: [], subjects: [] };
+    let options: {
+      classes: Array<{ id: string; label: string }>;
+      subjects: Array<{ id: string; label: string }>;
+      teacherAssignments: Array<{ kelasId: string; mapelId: string }>;
+    } = { classes: [], subjects: [], teacherAssignments: [] };
     if (canCreateContent && canReadContent) {
       const assignments = user.role === "guru"
         ? await prisma.kelasGuruMapel.findMany({ where: { guruId: user.id }, select: { kelasId: true, mapelId: true } })
@@ -51,11 +55,18 @@ export default async function StaffResourcePage({ resource }: { resource: string
       options = {
         classes: classes.map((item) => ({ id: item.id, label: item.judul })),
         subjects: subjects.map((item) => ({ id: item.id, label: item.nama })),
+        teacherAssignments: assignments,
       };
     }
     return (
       <main className="p-6 md:p-8">
-        {canCreateContent && <PrismaContentManager resource={resource as "materi" | "tugas" | "asesmen"} {...options} />}
+        {canCreateContent && (
+          <PrismaContentManager
+            resource={resource as "materi" | "tugas" | "asesmen"}
+            {...options}
+            mapelRequired={user.role === "guru"}
+          />
+        )}
         <PrismaResourceTable data={data} />
       </main>
     );

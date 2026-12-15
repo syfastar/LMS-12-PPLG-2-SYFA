@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ASSESSMENT_IMPORT_HEADERS, assessmentDocumentLines, type AssessmentPackage } from "@/components/AssessmentPackageExport";
 import { downloadDocx } from "@/components/docxDownload";
@@ -13,10 +13,14 @@ export default function PrismaContentManager({
   resource,
   classes,
   subjects,
+  teacherAssignments,
+  mapelRequired,
 }: {
   resource: Resource;
   classes: Option[];
   subjects: Option[];
+  teacherAssignments: Array<{ kelasId: string; mapelId: string }>;
+  mapelRequired: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -24,6 +28,14 @@ export default function PrismaContentManager({
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState("");
+  const [attachmentMode, setAttachmentMode] = useState<"LINK" | "FILE">("LINK");
+  const [selectedMapelId, setSelectedMapelId] = useState("");
+  const classSelectRef = useRef<HTMLSelectElement>(null);
+  const availableClasses = teacherAssignments.length
+    ? classes.filter((kelas) => teacherAssignments.some((assignment) =>
+        assignment.kelasId === kelas.id && assignment.mapelId === selectedMapelId,
+      ))
+    : classes;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,32 +47,28 @@ export default function PrismaContentManager({
     const classSelect = form.elements.namedItem("kelasIds") as HTMLSelectElement | null;
     const publishedAt = String(formData.get("publishedAt") || "");
     const deadlineAt = String(formData.get("deadlineAt") || "");
-    const payload: Record<string, unknown> = {
-      judul: formData.get("judul"),
-      deskripsi: formData.get("deskripsi"),
-      mapelId: formData.get("mapelId"),
-      kelasIds: classSelect ? Array.from(classSelect.selectedOptions, (option) => option.value) : [],
-      publishedAt: publishedAt ? new Date(publishedAt).toISOString() : null,
-      deadlineAt: deadlineAt ? new Date(deadlineAt).toISOString() : null,
-    };
-    if (resource === "materi") {
-      payload.tipe = formData.get("tipe");
-      payload.url = formData.get("url");
+    if (classSelect) {
+      formData.delete("kelasIds");
+      Array.from(classSelect.selectedOptions, (option) => option.value).forEach((value) => formData.append("kelasIds", value));
     }
-    if (resource === "asesmen") {
-      payload.tipe = formData.get("tipe");
-      payload.durasiMenit = formData.get("durasiMenit");
+    formData.set("publishedAt", publishedAt ? new Date(publishedAt).toISOString() : "");
+    formData.set("deadlineAt", deadlineAt ? new Date(deadlineAt).toISOString() : "");
+    if (resource === "materi" || resource === "tugas") {
+      formData.set("attachmentType", attachmentMode);
+      if (attachmentMode === "FILE") formData.delete("attachmentUrl");
+      else formData.delete("file");
     }
 
     try {
       const response = await fetch(`/api/admin/content/${resource}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: formData,
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Konten gagal dibuat.");
       form.reset();
+      setAttachmentMode("LINK");
+      setSelectedMapelId("");
       setMessage(`${resource === "materi" ? "Materi" : resource === "tugas" ? "Tugas" : "Asesmen"} berhasil dibuat.`);
       router.refresh();
     } catch (caught) {
@@ -136,18 +144,53 @@ export default function PrismaContentManager({
         <input name="judul" required maxLength={255} className="mt-1 w-full rounded-lg border p-2" />
       </label>
       <label className="text-sm">Mata Pelajaran
-        <select name="mapelId" className="mt-1 w-full rounded-lg border p-2">
-          <option value="">Pilih mapel (opsional)</option>
+        <select
+          name="mapelId"
+          value={selectedMapelId}
+          required={mapelRequired}
+          onChange={(event) => {
+            setSelectedMapelId(event.target.value);
+            if (classSelectRef.current) {
+              Array.from(classSelectRef.current.options).forEach((option) => { option.selected = false; });
+            }
+          }}
+          className="mt-1 w-full rounded-lg border p-2"
+        >
+          <option value="">{mapelRequired ? "Pilih mapel" : "Pilih mapel (opsional)"}</option>
           {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.label}</option>)}
         </select>
       </label>
       {resource === "materi" && <>
-        <label className="text-sm">Jenis materi
-          <select name="tipe" className="mt-1 w-full rounded-lg border p-2"><option value="LINK">Tautan</option><option value="FILE">Berkas</option></select>
+        <label className="text-sm">Sumber materi
+          <select value={attachmentMode} onChange={(event) => setAttachmentMode(event.target.value as "LINK" | "FILE")} className="mt-1 w-full rounded-lg border p-2">
+            <option value="FILE">Pilih file</option><option value="LINK">Tautan</option>
+          </select>
         </label>
-        <label className="text-sm">URL HTTPS / URL berkas Lumina
-          <input name="url" type="url" required maxLength={1000} placeholder="https://..." className="mt-1 w-full rounded-lg border p-2" />
+        {attachmentMode === "FILE" ? (
+          <label className="text-sm">Pilih file (maksimal 4 MB)
+            <input name="file" type="file" required accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.zip,.rar,.jpg,.jpeg,.png,.gif,.webp" className="mt-1 block w-full rounded-lg border p-2" />
+          </label>
+        ) : (
+          <label className="text-sm">Tautan materi (HTTPS)
+            <input name="attachmentUrl" type="url" required maxLength={1000} placeholder="https://..." className="mt-1 w-full rounded-lg border p-2" />
+          </label>
+        )}
+      </>}
+      {resource === "tugas" && <>
+        <label className="text-sm">Lampiran tugas
+          <select value={attachmentMode} onChange={(event) => setAttachmentMode(event.target.value as "LINK" | "FILE")} className="mt-1 w-full rounded-lg border p-2">
+            <option value="LINK">Tautan</option><option value="FILE">Pilih file</option>
+          </select>
         </label>
+        {attachmentMode === "FILE" ? (
+          <label className="text-sm">Pilih file lampiran (opsional, maksimal 4 MB)
+            <input name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.zip,.rar,.jpg,.jpeg,.png,.gif,.webp" className="mt-1 block w-full rounded-lg border p-2" />
+          </label>
+        ) : (
+          <label className="text-sm">Tautan lampiran (opsional, HTTPS)
+            <input name="attachmentUrl" type="url" maxLength={1000} placeholder="https://..." className="mt-1 w-full rounded-lg border p-2" />
+          </label>
+        )}
       </>}
       {resource === "asesmen" && <>
         <label className="text-sm">Tipe
@@ -166,9 +209,12 @@ export default function PrismaContentManager({
         </label>
       </>}
       <label className="text-sm md:col-span-2">Target kelas (pilih satu atau lebih)
-        <select name="kelasIds" required multiple size={Math.min(Math.max(classes.length, 2), 6)} className="mt-1 w-full rounded-lg border p-2">
-          {classes.map((kelas) => <option key={kelas.id} value={kelas.id}>{kelas.label}</option>)}
+        <select ref={classSelectRef} name="kelasIds" required multiple size={Math.min(Math.max(availableClasses.length, 2), 6)} className="mt-1 w-full rounded-lg border p-2">
+          {availableClasses.map((kelas) => <option key={kelas.id} value={kelas.id}>{kelas.label}</option>)}
         </select>
+        {teacherAssignments.length > 0 && !availableClasses.length && (
+          <span className="mt-1 block text-xs text-amber-700">Pilih mata pelajaran yang ditugaskan agar kelas tersedia.</span>
+        )}
       </label>
       <label className="text-sm md:col-span-2">{resource === "materi" ? "Deskripsi" : "Instruksi"}
         <textarea name="deskripsi" rows={3} maxLength={20000} className="mt-1 w-full rounded-lg border p-2" />

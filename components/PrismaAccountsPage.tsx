@@ -15,14 +15,27 @@ export default async function PrismaAccountsPage({ role }: { role: "admin" | "su
       role: true,
       status: true,
       createdAt: true,
+      jenisKelamin: true,
       kelasReferensiId: true,
       kelasReferensi: { select: { id: true, label: true } },
+      kelasGuruMapel: {
+        select: {
+          kelasId: true,
+          mapelId: true,
+          kelas: { select: { judul: true, kelasReferensi: { select: { label: true } } } },
+          mapel: { select: { nama: true } },
+        },
+      },
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
   const rombels = await prisma.kelasReferensi.findMany({
-    select: { id: true, label: true, jenjang: true, kelas: { select: { judul: true } } },
+    select: { id: true, label: true, jenjang: true, kelas: { select: { id: true, judul: true } } },
     orderBy: [{ jenjang: "asc" }, { tingkat: "asc" }, { rombel: "asc" }],
+  });
+  const subjects = await prisma.mapel.findMany({
+    select: { id: true, nama: true },
+    orderBy: { nama: "asc" },
   });
   return (
     <main className="p-6 md:p-8">
@@ -39,7 +52,9 @@ export default async function PrismaAccountsPage({ role }: { role: "admin" | "su
           label: rombel.label,
           jenjang: rombel.jenjang,
           kelas: rombel.kelas?.judul || null,
+          kelasId: rombel.kelas?.id || null,
         }))}
+        availableSubjects={subjects}
         allowPrivilegedRoles={role === "super_admin"}
         currentUserId={String(user.id)}
       />

@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { getApiUser } from "@/lib/session";
 import { canManageAccountRole } from "@/lib/permissions";
+import { parseTeacherAssignments } from "@/lib/teacherAssignments";
 
 export const dynamic = "force-dynamic";
 
@@ -26,14 +27,16 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const data = body as Record<string, unknown>;
   const role = typeof data.role === "string" ? data.role : undefined;
   const status = typeof data.status === "string" ? data.status : undefined;
-  const profileProvided = ["nama", "email", "nis", "nip", "kelasReferensiId", "password"]
+  const profileProvided = ["nama", "email", "nis", "nip", "jenisKelamin", "kelasReferensiId", "teacherAssignments", "password"]
     .some((key) => Object.prototype.hasOwnProperty.call(data, key));
   const nama = typeof data.nama === "string" ? data.nama.trim() : "";
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   const nis = typeof data.nis === "string" ? data.nis.trim() : "";
   const nip = typeof data.nip === "string" ? data.nip.trim() : "";
+  const jenisKelamin = typeof data.jenisKelamin === "string" ? data.jenisKelamin : undefined;
   const kelasReferensiId = typeof data.kelasReferensiId === "string" ? data.kelasReferensiId.trim() : "";
   const password = typeof data.password === "string" ? data.password : "";
+  const parsedAssignments = parseTeacherAssignments(data.teacherAssignments);
   if ((role && !roles.has(role)) || (status && !statuses.has(status)) || (!role && !status && !profileProvided)) {
     return NextResponse.json({ error: "Role atau status tidak valid." }, { status: 400 });
   }
@@ -42,6 +45,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   }
   if (profileProvided && (!nama || nama.length > 150 || !emailPattern.test(email) || email.length > 191)) {
     return NextResponse.json({ error: "Nama atau email tidak valid." }, { status: 400 });
+  }
+  if (parsedAssignments.error) {
+    return NextResponse.json({ error: parsedAssignments.error }, { status: 400 });
+  }
+  if (Object.prototype.hasOwnProperty.call(data, "jenisKelamin") &&
+    jenisKelamin !== "PRIA" && jenisKelamin !== "PEREMPUAN") {
+    return NextResponse.json({ error: "Pilih jenis kelamin Pria atau Perempuan." }, { status: 400 });
   }
   if (profileProvided && typeof data.password === "string" && password.length > 0 && (password.length < 12 || password.length > 200)) {
     return NextResponse.json({ error: "Password baru harus berisi 12 sampai 200 karakter." }, { status: 400 });
@@ -79,6 +89,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         email?: string;
         nis?: string | null;
         nip?: string | null;
+        jenisKelamin?: string;
         kelasReferensiId?: string | null;
         password?: string;
         passwordSementara?: boolean;
@@ -88,6 +99,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       };
 
       if (profileProvided) {
+        if (nextRole !== Role.GURU && parsedAssignments.assignments?.length) {
+          throw new Error("INVALID_TEACHER_ASSIGNMENTS");
+        }
         if (nextRole === Role.SISWA) {
           if (!nis || nis.length > 30 || !kelasReferensiId) throw new Error("INVALID_STUDENT_PROFILE");
           const reference = await tx.kelasReferensi.findUnique({
@@ -121,6 +135,24 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         }
         updateData.nama = nama;
         updateData.email = email;
+        if (jenisKelamin) updateData.jenisKelamin = jenisKelamin;
+        if (nextRole === Role.GURU && parsedAssignments.assignments) {
+          const assignments = parsedAssignments.assignments;
+          const [classCount, subjectCount] = assignments.length
+            ? await Promise.all([
+                tx.kelas.count({ where: { id: { in: assignments.map(({ kelasId }) => kelasId) } } }),
+                tx.mapel.count({ where: { id: { in: assignments.map(({ mapelId }) => mapelId) } } }),
+              ])
+            : [0, 0];
+          if (classCount !== new Set(assignments.map(({ kelasId }) => kelasId)).size ||
+            subjectCount !== new Set(assignments.map(({ mapelId }) => mapelId)).size) {
+            throw new Error("INVALID_TEACHER_ASSIGNMENTS");
+          }
+          await tx.kelasGuruMapel.deleteMany({ where: { guruId: id } });
+          if (assignments.length) {
+            await tx.kelasGuruMapel.createMany({ data: assignments, skipDuplicates: true });
+          }
+        }
         if (password) {
           updateData.password = hashPassword(password);
           updateData.passwordSementara = true;
@@ -139,8 +171,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           role: true,
           status: true,
           createdAt: true,
+          jenisKelamin: true,
           kelasReferensiId: true,
           kelasReferensi: { select: { id: true, label: true } },
+          kelasGuruMapel: {
+            select: {
+              kelasId: true,
+              mapelId: true,
+              kelas: { select: { judul: true, kelasReferensi: { select: { label: true } } } },
+              mapel: { select: { nama: true } },
+            },
+          },
         },
       });
     });
@@ -161,6 +202,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     }
     if (error instanceof Error && error.message === "CLASS_REFERENCE_NOT_FOUND") {
       return NextResponse.json({ error: "Rombel yang dipilih tidak ditemukan." }, { status: 404 });
+    }
+    if (error instanceof Error && error.message === "INVALID_TEACHER_ASSIGNMENTS") {
+      return NextResponse.json({ error: "Pilih kelas dan mata pelajaran yang tersedia untuk penugasan Guru." }, { status: 400 });
     }
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
       return NextResponse.json({ error: "Email, NIS, atau NIP sudah digunakan." }, { status: 409 });

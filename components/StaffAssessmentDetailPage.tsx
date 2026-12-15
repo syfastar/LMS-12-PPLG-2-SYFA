@@ -1,10 +1,11 @@
 import { notFound, redirect } from "next/navigation";
-import { Role } from "@prisma/client";
+import { Role, TipeSoal } from "@prisma/client";
 import { requireStaff } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import AssessmentResultsExport, { type AssessmentResultRow } from "@/components/AssessmentResultsExport";
 import AssessmentPackageExport, { type AssessmentPackage } from "@/components/AssessmentPackageExport";
 import AssessmentQuestionManager from "@/components/AssessmentQuestionManager";
+import AssessmentEssayGrading from "@/components/AssessmentEssayGrading";
 import { canManageLearningContent } from "@/lib/permissions";
 
 export default async function StaffAssessmentDetailPage({ id }: { id: string }) {
@@ -55,6 +56,8 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
   const submissions = await prisma.submission.findMany({
     where: { asesmenId: id, submittedAt: { not: null }, actor: { role: Role.SISWA } },
     select: {
+      id: true,
+      status: true,
       submittedAt: true,
       nilaiAkhir: true,
       jumlahBenar: true,
@@ -82,6 +85,61 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
     jumlahSoal: submission.jumlahSoal,
     dikumpulkan: submission.submittedAt!.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
   }));
+  const pendingEssaySubmissions = canExportKeys
+    ? await prisma.submission.findMany({
+        where: {
+          asesmenId: id,
+          submittedAt: { not: null },
+          actor: { role: Role.SISWA },
+          jawaban: { some: { soal: { tipe: TipeSoal.ESSAY } } },
+        },
+        select: {
+          id: true,
+          status: true,
+          submittedAt: true,
+          nilaiAkhir: true,
+          actor: {
+            select: {
+              nama: true,
+              kelasReferensi: { select: { label: true } },
+              kelasSiswa: { select: { kelas: { select: { judul: true } } } },
+            },
+          },
+          jawaban: {
+            where: { soal: { tipe: TipeSoal.ESSAY } },
+            select: {
+              id: true,
+              soalId: true,
+              jawabanEssay: true,
+              nilaiSoal: true,
+              soal: { select: { urutan: true, pertanyaan: true } },
+            },
+          },
+        },
+        orderBy: { submittedAt: "asc" },
+      })
+    : [];
+  const essaySubmissions = pendingEssaySubmissions.map((submission) => ({
+      id: submission.id,
+      siswa: submission.actor.nama,
+      kelas: [...new Set([
+        submission.actor.kelasReferensi?.label,
+        ...submission.actor.kelasSiswa.map(({ kelas }) => kelas.judul),
+      ].filter((label): label is string => !!label))].join(", "),
+      submittedAt: submission.submittedAt!.toISOString(),
+      status: submission.status,
+      nilaiAkhir: submission.nilaiAkhir,
+      answers: submission.jawaban
+        .sort((a, b) => a.soal.urutan - b.soal.urutan)
+        .map((answer) => ({
+          id: answer.id,
+          soalId: answer.soalId,
+          urutan: answer.soal.urutan,
+          pertanyaan: answer.soal.pertanyaan,
+          jawaban: answer.jawabanEssay || "",
+          nilai: answer.nilaiSoal,
+        })),
+    }));
   return (
     <main className="mx-auto max-w-4xl space-y-5 p-6 md:p-8">
         <section className="rounded-xl border bg-white p-5">
@@ -107,6 +165,9 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
               })),
             }))}
           />
+        )}
+        {canExportKeys && (
+          <AssessmentEssayGrading assessmentId={assessment.id} initialSubmissions={essaySubmissions} />
         )}
         <AssessmentPackageExport assessment={packageData} includeKeys={canExportKeys} />
         <AssessmentResultsExport title={assessment.judul} rows={resultRows} />

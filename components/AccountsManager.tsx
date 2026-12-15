@@ -12,11 +12,20 @@ type Account = {
   role: string;
   status: string;
   createdAt: string;
+  jenisKelamin: string | null;
   kelasReferensiId: string | null;
   kelasReferensi: { id: string; label: string } | null;
+  kelasGuruMapel: Array<{
+    kelasId: string;
+    mapelId: string;
+    kelas: { judul: string; kelasReferensi: { label: string } | null };
+    mapel: { nama: string };
+  }>;
 };
 
-type RombelOption = { id: string; label: string; jenjang: string; kelas: string | null };
+type RombelOption = { id: string; label: string; jenjang: string; kelas: string | null; kelasId: string | null };
+type SubjectOption = { id: string; nama: string };
+type TeacherAssignment = { kelasId: string; mapelId: string };
 
 type Credential = {
   row: number;
@@ -42,11 +51,13 @@ const roleOptions = [
 export default function AccountsManager({
   initialUsers,
   availableRombels,
+  availableSubjects,
   allowPrivilegedRoles,
   currentUserId,
 }: {
   initialUsers: Account[];
   availableRombels: RombelOption[];
+  availableSubjects: SubjectOption[];
   allowPrivilegedRoles: boolean;
   currentUserId: string;
 }) {
@@ -65,6 +76,8 @@ export default function AccountsManager({
   const [role, setRole] = useState("GURU");
   const [roleFilter, setRoleFilter] = useState("SEMUA");
   const [kelasReferensiId, setKelasReferensiId] = useState("");
+  const [teacherAssignments, setTeacherAssignments] = useState<TeacherAssignment[]>([]);
+  const [teacherAssignmentsDirty, setTeacherAssignmentsDirty] = useState(false);
   const availableRoles = allowPrivilegedRoles
     ? roleOptions
     : roleOptions.filter(([value]) => value === "SISWA" || value === "GURU");
@@ -77,6 +90,8 @@ export default function AccountsManager({
     setEditingAccount(null);
     setRole("GURU");
     setKelasReferensiId("");
+    setTeacherAssignments([{ kelasId: "", mapelId: "" }]);
+    setTeacherAssignmentsDirty(false);
     setAccountError("");
     setError("");
     setMessage("");
@@ -87,6 +102,8 @@ export default function AccountsManager({
     setEditingAccount(account);
     setRole(account.role);
     setKelasReferensiId(account.kelasReferensiId || "");
+    setTeacherAssignments(account.kelasGuruMapel.map(({ kelasId, mapelId }) => ({ kelasId, mapelId })));
+    setTeacherAssignmentsDirty(false);
     setAccountError("");
     setError("");
     setMessage("");
@@ -102,7 +119,10 @@ export default function AccountsManager({
     setMessage("");
     try {
       const formData = new FormData(form);
-      const values = Object.fromEntries([...formData.entries()].map(([key, value]) => [key, String(value)]));
+      const values: Record<string, unknown> = Object.fromEntries([...formData.entries()].map(([key, value]) => [key, String(value)]));
+      if (role === "GURU" && (!editingAccount || teacherAssignmentsDirty)) {
+        values.teacherAssignments = teacherAssignments;
+      }
       const response = await fetch(editingAccount ? `/api/admin/accounts/${editingAccount.id}` : "/api/admin/accounts", {
         method: editingAccount ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -280,6 +300,83 @@ export default function AccountsManager({
               {role === "GURU" && <label className="text-sm">NIP
                 <input name="nip" defaultValue={editingAccount?.nip || ""} required maxLength={30} className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
               </label>}
+              <label className="text-sm">Jenis kelamin
+                <select name="jenisKelamin" defaultValue={editingAccount?.jenisKelamin || ""} required className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900">
+                  <option value="">Pilih jenis kelamin</option>
+                  <option value="PRIA">Pria</option>
+                  <option value="PEREMPUAN">Perempuan</option>
+                </select>
+              </label>
+              {role === "GURU" && (
+                <section className="space-y-3 rounded-lg border p-4 sm:col-span-2 dark:border-gray-600">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-medium">Kelas/Rombel dan Mata Pelajaran yang Diampu</h3>
+                      <p className="mt-1 text-xs text-gray-500">Guru akan langsung mendapat akses ke kelas dan mapel yang dipilih.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTeacherAssignments((current) => [...current, { kelasId: "", mapelId: "" }]);
+                        setTeacherAssignmentsDirty(true);
+                      }}
+                      className="rounded-lg border px-3 py-1.5 text-xs dark:border-gray-600"
+                    >
+                      Tambah penugasan
+                    </button>
+                  </div>
+                  {teacherAssignments.map((assignment, index) => (
+                    <div key={index} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                      <label className="text-sm">Kelas / Rombel
+                        <select
+                          value={assignment.kelasId}
+                          onChange={(event) => {
+                            setTeacherAssignments((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, kelasId: event.target.value } : item));
+                            setTeacherAssignmentsDirty(true);
+                          }}
+                          required={!editingAccount || teacherAssignments.length > 0}
+                          className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900"
+                        >
+                          <option value="">Pilih kelas/rombel</option>
+                          {availableRombels.filter((rombel) => rombel.kelasId).map((rombel) => (
+                            <option key={rombel.id} value={rombel.kelasId || ""}>
+                              {rombel.label} · {rombel.kelas}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-sm">Mata Pelajaran
+                        <select
+                          value={assignment.mapelId}
+                          onChange={(event) => {
+                            setTeacherAssignments((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, mapelId: event.target.value } : item));
+                            setTeacherAssignmentsDirty(true);
+                          }}
+                          required={!editingAccount || teacherAssignments.length > 0}
+                          className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900"
+                        >
+                          <option value="">Pilih mata pelajaran</option>
+                          {availableSubjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.nama}</option>)}
+                        </select>
+                      </label>
+                      <button
+                        type="button"
+                        disabled={teacherAssignments.length === 1 && !editingAccount}
+                        onClick={() => {
+                          setTeacherAssignments((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                          setTeacherAssignmentsDirty(true);
+                        }}
+                        className="self-end rounded-lg border px-3 py-2 text-sm text-red-600 disabled:opacity-40 dark:border-gray-600"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  ))}
+                  {!teacherAssignments.length && <p className="text-sm text-gray-500">Belum ada kelas/mapel yang ditugaskan.</p>}
+                  {!availableRombels.some((rombel) => rombel.kelasId) && <p className="text-xs text-amber-700">Buat kelas dari rombel terlebih dahulu agar dapat ditugaskan ke Guru.</p>}
+                  {!availableSubjects.length && <p className="text-xs text-amber-700">Tambahkan mata pelajaran terlebih dahulu.</p>}
+                </section>
+              )}
               {!editingAccount && <label className="text-sm">Password awal (minimal 12 karakter)
                 <input name="password" type="password" required minLength={12} maxLength={200} autoComplete="new-password" className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
               </label>}
@@ -406,7 +503,7 @@ export default function AccountsManager({
                 <td className="p-3">{account.nama}</td>
                 <td className="p-3">{account.email}</td>
                 <td className="p-3">{account.nis || account.nip || "—"}</td>
-                <td className="p-3">{account.kelasReferensi?.label || "—"}</td>
+                <td className="p-3">{account.kelasReferensi?.label || [...new Set(account.kelasGuruMapel.map((item) => item.kelas.kelasReferensi?.label || item.kelas.judul))].join(", ") || "—"}</td>
                 <td className="p-3">{roleOptions.find(([value]) => value === account.role)?.[1] || account.role}</td>
                 <td className="p-3">{account.status}</td>
                 <td className="p-3">
