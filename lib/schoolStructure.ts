@@ -1,4 +1,17 @@
 import { Role, type Prisma } from "@prisma/client";
+import { createHash } from "node:crypto";
+import {
+  buildClassReferenceLabel,
+  isValidClassGrade,
+  normalizeSchoolLevel,
+  type ClassReferenceInput,
+} from "@/lib/schoolStructureShared";
+
+export {
+  buildClassReferenceLabel,
+  isValidClassGrade,
+  normalizeSchoolLevel,
+} from "@/lib/schoolStructureShared";
 
 type ClassInput = {
   jenjang: string;
@@ -7,43 +20,40 @@ type ClassInput = {
   rombel: string;
 };
 
-export type ClassReferenceInput = {
-  jenjang: string;
-  jurusanId: string | null;
-  tingkat: number;
-  rombel: string;
-};
-
-export function buildClassReferenceLabel(input: ClassReferenceInput, jurusanName: string | null) {
-  return jurusanName
-    ? `${input.tingkat} ${jurusanName} ${input.rombel}`
-    : `${input.jenjang} ${input.tingkat} ${input.rombel}`;
+export function buildClassReferenceUniqueKey(input: ClassReferenceInput) {
+  const canonical = JSON.stringify([
+    input.jenjang.trim().toLocaleLowerCase("id-ID"),
+    input.tingkat,
+    input.jurusanId?.toLocaleLowerCase("id-ID") || null,
+    input.rombel.trim().toLocaleLowerCase("id-ID"),
+  ]);
+  return createHash("sha256").update(canonical, "utf8").digest("hex");
 }
 
 export async function createClassReference(tx: Prisma.TransactionClient, input: ClassReferenceInput) {
+  const jenjang = normalizeSchoolLevel(input.jenjang);
+  const rombel = input.rombel.trim();
+  if (!jenjang || !isValidClassGrade(jenjang, input.tingkat) || !rombel || rombel.length > 50) {
+    throw new Error("CLASS_REFERENCE_INVALID");
+  }
   const jurusan = input.jurusanId
     ? await tx.jurusan.findUnique({ where: { id: input.jurusanId }, select: { id: true, nama: true } })
     : null;
   if (input.jurusanId && !jurusan) throw new Error("MAJOR_NOT_FOUND");
-  const label = buildClassReferenceLabel(input, jurusan?.nama || null);
-  const existing = await tx.kelasReferensi.findUnique({ where: { label } });
+  const normalizedInput = { ...input, jenjang, jurusanId: jurusan?.id || null, rombel };
+  const label = buildClassReferenceLabel(normalizedInput, jurusan?.nama || null);
+  const uniqueKey = buildClassReferenceUniqueKey(normalizedInput);
+  const existing = await tx.kelasReferensi.findUnique({ where: { uniqueKey } });
   if (existing) {
-    if (
-      existing.jenjang !== input.jenjang ||
-      existing.tingkat !== input.tingkat ||
-      existing.rombel !== input.rombel ||
-      existing.jurusanId !== jurusan?.id
-    ) {
-      throw new Error("CLASS_LABEL_CONFLICT");
-    }
     return { reference: existing, label, created: false };
   }
   const reference = await tx.kelasReferensi.create({
     data: {
       label,
-      jenjang: input.jenjang,
+      uniqueKey,
+      jenjang,
       tingkat: input.tingkat,
-      rombel: input.rombel,
+      rombel,
       jurusanId: jurusan?.id || null,
     },
   });
@@ -59,6 +69,13 @@ export async function createClassFromReference(tx: Prisma.TransactionClient, ref
     },
   });
   if (!reference) throw new Error("CLASS_REFERENCE_NOT_FOUND");
+  if (
+    reference.tingkat === null ||
+    !reference.rombel ||
+    !isValidClassGrade(reference.jenjang, reference.tingkat)
+  ) {
+    throw new Error("CLASS_REFERENCE_INVALID");
+  }
 
   const kelas = reference.kelas || await tx.kelas.create({
     data: { judul: reference.label, kelasReferensiId: reference.id },
@@ -74,43 +91,23 @@ export async function createClassFromReference(tx: Prisma.TransactionClient, ref
 }
 
 export async function createClassStructure(tx: Prisma.TransactionClient, input: ClassInput) {
-  const label = `${input.tingkat} ${input.jurusan} ${input.rombel}`;
+  const jenjang = normalizeSchoolLevel(input.jenjang);
+  const jurusanName = input.jurusan.trim();
+  const rombel = input.rombel.trim();
+  if (!jenjang || !isValidClassGrade(jenjang, input.tingkat) || !jurusanName || !rombel) {
+    throw new Error("CLASS_REFERENCE_INVALID");
+  }
   const jurusan = await tx.jurusan.upsert({
-    where: { nama: input.jurusan },
-    create: { nama: input.jurusan },
+    where: { nama: jurusanName },
+    create: { nama: jurusanName },
     update: {},
   });
-  let reference = await tx.kelasReferensi.findUnique({ where: { label } });
-
-  if (reference) {
-    if (
-      reference.jenjang !== input.jenjang ||
-      reference.tingkat !== input.tingkat ||
-      reference.rombel !== input.rombel ||
-      reference.jurusanId !== jurusan.id
-    ) {
-      throw new Error("CLASS_LABEL_CONFLICT");
-    }
-  } else {
-    reference = await tx.kelasReferensi.create({
-      data: {
-        label,
-        jenjang: input.jenjang,
-        tingkat: input.tingkat,
-        rombel: input.rombel,
-        jurusanId: jurusan.id,
-      },
-    });
-  }
-
-  const existingClass = await tx.kelas.findUnique({
-    where: { kelasReferensiId: reference.id },
-    select: { id: true },
+  const { reference, label } = await createClassReference(tx, {
+    jenjang,
+    jurusanId: jurusan.id,
+    tingkat: input.tingkat,
+    rombel,
   });
-  if (existingClass) return { label, created: false };
-
-  await tx.kelas.create({
-    data: { judul: label, kelasReferensiId: reference.id },
-  });
-  return { label, created: true };
+  const result = await createClassFromReference(tx, reference.id);
+  return { label, created: result.created };
 }

@@ -14,8 +14,8 @@ export default function PrismaResourceTable({ data }: { data: TableData }) {
   const filteredRows = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("id-ID");
     if (!query) return data.rows;
-    return data.rows.filter((row) => Object.values(row).some((value) =>
-      String(value).toLocaleLowerCase("id-ID").includes(query),
+    return data.rows.filter((row) => Object.entries(row).some(([column, value]) =>
+      column !== "ID" && String(value).toLocaleLowerCase("id-ID").includes(query),
     ));
   }, [data.rows, search]);
 

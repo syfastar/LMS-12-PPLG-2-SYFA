@@ -37,6 +37,10 @@ export default function PrismaClassManager({
 }) {
   const [classes, setClasses] = useState(initialClasses);
   const [search, setSearch] = useState("");
+  const [jenjangFilter, setJenjangFilter] = useState("");
+  const [jurusanFilter, setJurusanFilter] = useState("");
+  const [tingkatFilter, setTingkatFilter] = useState("");
+  const [rombelFilter, setRombelFilter] = useState("");
   const [editingId, setEditingId] = useState("");
   const [editingTitle, setEditingTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,7 +53,18 @@ export default function PrismaClassManager({
       .join(" ")
       .toLocaleLowerCase("id-ID")
       .includes(search.trim().toLocaleLowerCase("id-ID")),
+  ).filter((item) =>
+    (!jenjangFilter || item.jenjang === jenjangFilter) &&
+    (!jurusanFilter || item.jurusan === jurusanFilter) &&
+    (!tingkatFilter || String(item.tingkat ?? "") === tingkatFilter) &&
+    (!rombelFilter || item.rombel === rombelFilter),
   );
+  const filterOptions = {
+    jenjang: [...new Set(classes.map((item) => item.jenjang).filter((value): value is string => !!value))].sort(),
+    jurusan: [...new Set(classes.map((item) => item.jurusan).filter((value): value is string => !!value))].sort(),
+    tingkat: [...new Set(classes.map((item) => item.tingkat).filter((value): value is number => value !== null))].sort((a, b) => a - b),
+    rombel: [...new Set(classes.map((item) => item.rombel).filter((value): value is string => !!value))].sort(),
+  };
 
   async function refreshClasses() {
     const response = await fetch("/api/admin/structure");
@@ -123,9 +138,8 @@ export default function PrismaClassManager({
   function exportClasses() {
     downloadCsv(
       "daftar-kelas.csv",
-      ["ID Kelas", "Nama Kelas", "Jenjang", "Jurusan", "Tingkat", "Rombel", "Siswa", "Penugasan Guru"],
+      ["Nama Kelas", "Jenjang", "Jurusan", "Tingkat", "Rombel", "Siswa", "Penugasan Guru"],
       classes.map((item) => [
-        item.id,
         item.judul,
         item.jenjang,
         item.jurusan,
@@ -181,6 +195,27 @@ export default function PrismaClassManager({
               aria-label="Cari kelas"
               className="min-w-56 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
             />
+            <select value={jenjangFilter} onChange={(event) => setJenjangFilter(event.target.value)} aria-label="Filter jenjang" className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900">
+              <option value="">Semua jenjang</option>
+              {filterOptions.jenjang.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+            <select value={jurusanFilter} onChange={(event) => setJurusanFilter(event.target.value)} aria-label="Filter jurusan" className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900">
+              <option value="">Semua jurusan</option>
+              {filterOptions.jurusan.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+            <select value={tingkatFilter} onChange={(event) => setTingkatFilter(event.target.value)} aria-label="Filter tingkat" className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900">
+              <option value="">Semua tingkat</option>
+              {filterOptions.tingkat.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+            <select value={rombelFilter} onChange={(event) => setRombelFilter(event.target.value)} aria-label="Filter rombel" className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900">
+              <option value="">Semua rombel</option>
+              {filterOptions.rombel.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+            {(search || jenjangFilter || jurusanFilter || tingkatFilter || rombelFilter) && (
+              <button type="button" onClick={() => { setSearch(""); setJenjangFilter(""); setJurusanFilter(""); setTingkatFilter(""); setRombelFilter(""); }} className="rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-600">
+                Reset filter
+              </button>
+            )}
             <button type="button" onClick={exportClasses} className="rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-600">Ekspor CSV</button>
           </div>
         </div>
@@ -196,7 +231,6 @@ export default function PrismaClassManager({
                   <th className="px-4 py-3">Nama Kelas</th>
                   <th className="px-4 py-3">Jenjang / Jurusan</th>
                   <th className="px-4 py-3">Tingkat / Rombel</th>
-                  <th className="px-4 py-3">ID Kelas</th>
                   <th className="px-4 py-3">Siswa</th>
                   <th className="px-4 py-3">Guru / Mapel</th>
                   <th className="px-4 py-3">Aksi</th>
@@ -212,19 +246,19 @@ export default function PrismaClassManager({
                           <button disabled={busy} className="text-brand hover:underline disabled:opacity-50">Simpan</button>
                           <button type="button" onClick={() => setEditingId("")} className="text-gray-500 hover:underline dark:text-gray-400">Batal</button>
                         </form>
-                      ) : item.judul}
+                      ) : <Link href={`${basePath}/kelas/${item.id}`} className="text-brand hover:underline">{item.judul}</Link>}
                     </td>
                     <td className="px-4 py-3">
                       <span className="block">{item.jenjang || "—"}</span>
                       <span className="text-xs text-gray-500 dark:text-gray-400">{item.jurusan || "Tanpa jurusan"}</span>
                     </td>
                     <td className="px-4 py-3">{item.tingkat ?? "—"} / {item.rombel || "—"}</td>
-                    <td className="max-w-48 break-all px-4 py-3 font-mono text-xs text-gray-500 dark:text-gray-400">{item.id}</td>
                     <td className="px-4 py-3">{item.students}</td>
                     <td className="px-4 py-3">{item.assignments}</td>
                     <td className="whitespace-nowrap px-4 py-3">
                       {editingId !== item.id && (
                         <div className="flex gap-3">
+                          <Link href={`${basePath}/kelas/${item.id}`} className="font-medium text-brand hover:underline">Detail</Link>
                           <button type="button" onClick={() => { setEditingId(item.id); setEditingTitle(item.judul); }} className="font-medium text-brand hover:underline">Ubah</button>
                           <button type="button" disabled={busy || item.usageCount > 0} title={item.usageCount > 0 ? "Kelas masih memiliki relasi" : undefined} onClick={() => deleteClass(item)} className="font-medium text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40">Hapus</button>
                         </div>

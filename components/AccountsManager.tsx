@@ -237,7 +237,7 @@ export default function AccountsManager({
         <p className="text-xs text-gray-500">
           Header dikenali otomatis: <b>Nama, Email, {importRole === "SISWA" ? "NIS, Kelas/Rombel" : "NIP"}</b>.
           NIS/NIP sebaiknya diformat sebagai teks supaya angka nol di depan tidak terhapus. Duplikat dilewati.
-          Untuk Siswa, kolom Kelas/Rombel berisi label rombel atau ID Rombel.
+          Untuk Siswa, kolom Kelas/Rombel berisi nama rombel yang terdaftar.
           Password acak ditampilkan satu kali setelah akun berhasil dibuat.
         </p>
         {error && <p role="alert" className="text-sm text-status-pending">{error}</p>}

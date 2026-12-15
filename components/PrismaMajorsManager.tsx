@@ -115,11 +115,11 @@ export default function PrismaMajorsManager({ initialMajors }: { initialMajors: 
   }
 
   function exportMajors() {
-    downloadCsv("daftar-jurusan.csv", ["ID Jurusan", "Nama Jurusan", "Jumlah Rombel"], majors.map((item) => [item.id, item.nama, item.rombelCount]));
+    downloadCsv("daftar-jurusan.csv", ["Nama Jurusan", "Jumlah Rombel"], majors.map((item) => [item.nama, item.rombelCount]));
   }
 
   return (
-    <main className="space-y-6 p-4 sm:p-6 md:p-8 dark:text-gray-100">
+    <section id="jurusan" className="space-y-6 p-4 sm:p-6 md:p-8 dark:text-gray-100">
       <header className="rounded-2xl border border-brand/10 bg-gradient-to-br from-white to-brand-light/50 p-5 shadow-sm sm:p-7 dark:from-gray-800 dark:to-gray-900">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">Manajemen Sekolah</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Jurusan</h1>
@@ -166,7 +166,7 @@ export default function PrismaMajorsManager({ initialMajors }: { initialMajors: 
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-700 dark:text-gray-300">
-                  <tr><th className="px-4 py-3">Nama Jurusan</th><th className="px-4 py-3">ID Jurusan</th><th className="px-4 py-3">Rombel</th><th className="px-4 py-3">Aksi</th></tr>
+                  <tr><th className="px-4 py-3">Nama Jurusan</th><th className="px-4 py-3">Rombel</th><th className="px-4 py-3">Aksi</th></tr>
                 </thead>
                 <tbody>
                   {visibleMajors.map((item) => (
@@ -180,7 +180,6 @@ export default function PrismaMajorsManager({ initialMajors }: { initialMajors: 
                           </form>
                         ) : item.nama}
                       </td>
-                      <td className="max-w-40 break-all px-4 py-3 font-mono text-xs text-gray-500 dark:text-gray-400">{item.id}</td>
                       <td className="px-4 py-3">{item.rombelCount}</td>
                       <td className="whitespace-nowrap px-4 py-3">
                         {editingId !== item.id && (
@@ -198,6 +197,6 @@ export default function PrismaMajorsManager({ initialMajors }: { initialMajors: 
           )}
         </section>
       </section>
-    </main>
+    </section>
   );
 }

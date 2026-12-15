@@ -4,10 +4,13 @@ import prisma from "@/lib/prisma";
 import { getApiUser } from "@/lib/session";
 import { canManageSchoolStructure } from "@/lib/permissions";
 import {
+  buildClassReferenceUniqueKey,
   buildClassReferenceLabel,
   createClassFromReference,
   createClassReference,
   createClassStructure,
+  isValidClassGrade,
+  normalizeSchoolLevel,
 } from "@/lib/schoolStructure";
 
 export const dynamic = "force-dynamic";
@@ -84,7 +87,7 @@ export async function POST(request: Request) {
       const id = typeof data.id === "string" ? data.id.trim() : "";
       const nama = typeof data.nama === "string" ? data.nama.trim() : "";
       if (!id || !nama || nama.length > 150) {
-        return NextResponse.json({ error: "ID dan nama jurusan wajib diisi (maksimal 150 karakter)." }, { status: 400 });
+        return NextResponse.json({ error: "Nama jurusan wajib diisi (maksimal 150 karakter)." }, { status: 400 });
       }
       const major = await prisma.$transaction(async (tx) => {
         const existing = await tx.jurusan.findUnique({
@@ -114,7 +117,7 @@ export async function POST(request: Request) {
 
     if (action === "delete-major") {
       const id = typeof data.id === "string" ? data.id.trim() : "";
-      if (!id) return NextResponse.json({ error: "ID jurusan wajib diisi." }, { status: 400 });
+      if (!id) return NextResponse.json({ error: "Pilih jurusan terlebih dahulu." }, { status: 400 });
       const major = await prisma.jurusan.findUnique({
         where: { id },
         include: { _count: { select: { kelasReferensi: true } } },
@@ -128,12 +131,12 @@ export async function POST(request: Request) {
     }
 
     if (action === "create-reference") {
-      const jenjang = typeof data.jenjang === "string" ? data.jenjang.trim() : "";
+      const jenjang = typeof data.jenjang === "string" ? normalizeSchoolLevel(data.jenjang) : null;
       const jurusanId = typeof data.jurusanId === "string" && data.jurusanId ? data.jurusanId : null;
       const tingkat = Number(data.tingkat);
       const rombel = typeof data.rombel === "string" ? data.rombel.trim() : "";
-      if (!jenjang || jenjang.length > 50 || !Number.isInteger(tingkat) || tingkat < 1 || !rombel || rombel.length > 50) {
-        return NextResponse.json({ error: "Jenjang, tingkat, dan nama rombel wajib diisi dengan benar." }, { status: 400 });
+      if (!jenjang || !Number.isInteger(tingkat) || !isValidClassGrade(jenjang, tingkat) || !rombel || rombel.length > 50) {
+        return NextResponse.json({ error: "Pilih jenjang dan tingkat yang sesuai (SMP 7–9, SMA/SMK 10–12), lalu isi nama rombel." }, { status: 400 });
       }
       const result = await prisma.$transaction((tx) =>
         createClassReference(tx, { jenjang, jurusanId, tingkat, rombel }),
@@ -146,12 +149,12 @@ export async function POST(request: Request) {
 
     if (action === "update-reference") {
       const id = typeof data.id === "string" ? data.id.trim() : "";
-      const jenjang = typeof data.jenjang === "string" ? data.jenjang.trim() : "";
+      const jenjang = typeof data.jenjang === "string" ? normalizeSchoolLevel(data.jenjang) : null;
       const jurusanId = typeof data.jurusanId === "string" && data.jurusanId ? data.jurusanId : null;
       const tingkat = Number(data.tingkat);
       const rombel = typeof data.rombel === "string" ? data.rombel.trim() : "";
-      if (!id || !jenjang || jenjang.length > 50 || !Number.isInteger(tingkat) || tingkat < 1 || !rombel || rombel.length > 50) {
-        return NextResponse.json({ error: "Jenjang, tingkat, rombel, dan ID rombel wajib diisi dengan benar." }, { status: 400 });
+      if (!id || !jenjang || !Number.isInteger(tingkat) || !isValidClassGrade(jenjang, tingkat) || !rombel || rombel.length > 50) {
+        return NextResponse.json({ error: "Pilih jenjang dan tingkat yang sesuai (SMP 7–9, SMA/SMK 10–12), lalu isi nama rombel." }, { status: 400 });
       }
       const reference = await prisma.$transaction(async (tx) => {
         const existing = await tx.kelasReferensi.findUnique({
@@ -164,9 +167,10 @@ export async function POST(request: Request) {
           : null;
         if (jurusanId && !jurusan) throw new Error("MAJOR_NOT_FOUND");
         const nextLabel = buildClassReferenceLabel({ jenjang, jurusanId, tingkat, rombel }, jurusan?.nama || null);
+        const uniqueKey = buildClassReferenceUniqueKey({ jenjang, jurusanId, tingkat, rombel });
         const updated = await tx.kelasReferensi.update({
           where: { id },
-          data: { label: nextLabel, jenjang, tingkat, rombel, jurusanId },
+          data: { label: nextLabel, uniqueKey, jenjang, tingkat, rombel, jurusanId },
         });
         if (existing.kelas?.judul === existing.label) {
           await tx.kelas.update({ where: { id: existing.kelas.id }, data: { judul: nextLabel } });
@@ -179,7 +183,7 @@ export async function POST(request: Request) {
 
     if (action === "delete-reference") {
       const id = typeof data.id === "string" ? data.id.trim() : "";
-      if (!id) return NextResponse.json({ error: "ID rombel wajib diisi." }, { status: 400 });
+      if (!id) return NextResponse.json({ error: "Pilih rombel terlebih dahulu." }, { status: 400 });
       const reference = await prisma.kelasReferensi.findUnique({
         where: { id },
         include: { kelas: { select: { id: true } }, _count: { select: { siswa: true } } },
@@ -222,16 +226,53 @@ export async function POST(request: Request) {
     if (action === "update-class") {
       const id = typeof data.id === "string" ? data.id.trim() : "";
       const judul = typeof data.judul === "string" ? data.judul.trim() : "";
-      if (!id || !judul || judul.length > 150) {
-        return NextResponse.json({ error: "ID kelas dan nama kelas wajib diisi (maksimal 150 karakter)." }, { status: 400 });
+      const descriptionProvided = Object.prototype.hasOwnProperty.call(data, "deskripsi");
+      const deskripsi = typeof data.deskripsi === "string" ? data.deskripsi.trim() : null;
+      if (
+        !id ||
+        !judul ||
+        judul.length > 150 ||
+        (descriptionProvided && data.deskripsi !== null && typeof data.deskripsi !== "string") ||
+        (deskripsi !== null && deskripsi.length > 5000)
+      ) {
+        return NextResponse.json({ error: "Pilih kelas dan isi nama kelas (maksimal 150 karakter)." }, { status: 400 });
       }
-      const kelas = await prisma.kelas.update({ where: { id }, data: { judul } });
+      const updateData: { judul: string; deskripsi?: string | null } = { judul };
+      if (descriptionProvided) updateData.deskripsi = deskripsi;
+      const kelas = await prisma.kelas.update({ where: { id }, data: updateData });
       return NextResponse.json({ kelas });
+    }
+
+    if (action === "sync-class-students") {
+      const id = typeof data.id === "string" ? data.id.trim() : "";
+      if (!id) return NextResponse.json({ error: "Pilih kelas terlebih dahulu." }, { status: 400 });
+      const result = await prisma.$transaction(async (tx) => {
+        const kelas = await tx.kelas.findUnique({
+          where: { id },
+          select: { id: true, kelasReferensi: { select: { siswa: { where: { role: Role.SISWA }, select: { id: true } } } } },
+        });
+        if (!kelas) return null;
+        if (!kelas.kelasReferensi) throw new Error("CLASS_REFERENCE_REQUIRED");
+        const created = await tx.kelasSiswa.createMany({
+          data: kelas.kelasReferensi.siswa.map((student) => ({ kelasId: kelas.id, siswaId: student.id })),
+          skipDuplicates: true,
+        });
+        return { added: created.count, students: kelas.kelasReferensi.siswa.length };
+      });
+      if (!result) return NextResponse.json({ error: "Kelas tidak ditemukan." }, { status: 404 });
+      return NextResponse.json(result);
+    }
+
+    if (action === "remove-teacher-assignment") {
+      const assignmentId = typeof data.assignmentId === "string" ? data.assignmentId.trim() : "";
+      if (!assignmentId) return NextResponse.json({ error: "Pilih penugasan terlebih dahulu." }, { status: 400 });
+      await prisma.kelasGuruMapel.delete({ where: { id: assignmentId } });
+      return NextResponse.json({ deleted: true });
     }
 
     if (action === "delete-class") {
       const id = typeof data.id === "string" ? data.id.trim() : "";
-      if (!id) return NextResponse.json({ error: "ID kelas wajib diisi." }, { status: 400 });
+      if (!id) return NextResponse.json({ error: "Pilih kelas terlebih dahulu." }, { status: 400 });
       const kelas = await prisma.kelas.findUnique({
         where: { id },
         include: { _count: { select: { siswa: true, guruMapel: true, pengumuman: true, asesmenKelas: true, materiKelas: true, tugasKelas: true } } },
@@ -258,7 +299,7 @@ export async function POST(request: Request) {
       const id = typeof data.id === "string" ? data.id.trim() : "";
       const nama = typeof data.nama === "string" ? data.nama.trim() : "";
       if (!id || !nama || nama.length > 150) {
-        return NextResponse.json({ error: "ID dan nama mapel wajib diisi (maksimal 150 karakter)." }, { status: 400 });
+        return NextResponse.json({ error: "Nama mapel wajib diisi (maksimal 150 karakter)." }, { status: 400 });
       }
       const existingSubject = await prisma.mapel.findUnique({ where: { id }, select: { id: true } });
       if (!existingSubject) return NextResponse.json({ error: "Mapel tidak ditemukan." }, { status: 404 });
@@ -268,7 +309,7 @@ export async function POST(request: Request) {
 
     if (action === "delete-subject") {
       const id = typeof data.id === "string" ? data.id.trim() : "";
-      if (!id) return NextResponse.json({ error: "ID mapel wajib diisi." }, { status: 400 });
+      if (!id) return NextResponse.json({ error: "Pilih mata pelajaran terlebih dahulu." }, { status: 400 });
       const subject = await prisma.mapel.findUnique({
         where: { id },
         include: { _count: { select: { kelasGuruMapel: true, asesmen: true, tugas: true, materi: true } } },
@@ -322,14 +363,14 @@ export async function POST(request: Request) {
         }
         const row = raw as Record<string, unknown>;
         const input = {
-          jenjang: typeof row.jenjang === "string" ? row.jenjang.trim() : "",
+          jenjang: typeof row.jenjang === "string" ? normalizeSchoolLevel(row.jenjang) || "" : "",
           jurusan: typeof row.jurusan === "string" ? row.jurusan.trim() : "",
           tingkat: Number(row.tingkat),
           rombel: typeof row.rombel === "string" ? row.rombel.trim() : "",
         };
         if (!input.jenjang || input.jenjang.length > 50 || !input.jurusan || input.jurusan.length > 150 ||
-          !Number.isInteger(input.tingkat) || input.tingkat < 1 || !input.rombel || input.rombel.length > 50) {
-          issues.push({ row: index + 1, reason: "Jenjang, jurusan, tingkat, atau rombel tidak valid." });
+          !Number.isInteger(input.tingkat) || !isValidClassGrade(input.jenjang, input.tingkat) || !input.rombel || input.rombel.length > 50) {
+          issues.push({ row: index + 1, reason: "Jenjang atau tingkat tidak cocok, atau data rombel tidak lengkap." });
           continue;
         }
         try {
@@ -372,8 +413,8 @@ export async function POST(request: Request) {
       const jurusanName = typeof data.jurusan === "string" ? data.jurusan.trim() : "";
       const rombel = typeof data.rombel === "string" ? data.rombel.trim() : "";
       const tingkat = Number(data.tingkat);
-      if (!jenjang || jenjang.length > 50 || !jurusanName || jurusanName.length > 150 || !rombel || rombel.length > 50 || !Number.isInteger(tingkat) || tingkat < 1) {
-        return NextResponse.json({ error: "Jenjang, jurusan, tingkat positif, dan rombel wajib diisi." }, { status: 400 });
+      if (!normalizeSchoolLevel(jenjang) || !jurusanName || jurusanName.length > 150 || !rombel || rombel.length > 50 || !Number.isInteger(tingkat) || !isValidClassGrade(jenjang, tingkat)) {
+        return NextResponse.json({ error: "Jenjang dan tingkat tidak cocok (SMP 7–9, SMA/SMK 10–12), atau data wajib belum lengkap." }, { status: 400 });
       }
       const result = await prisma.$transaction((tx) => createClassStructure(tx, {
         jenjang,
@@ -394,6 +435,12 @@ export async function POST(request: Request) {
     }
     if (error instanceof Error && error.message === "CLASS_REFERENCE_NOT_FOUND") {
       return NextResponse.json({ error: "Rombel yang dipilih tidak ditemukan." }, { status: 404 });
+    }
+    if (error instanceof Error && error.message === "CLASS_REFERENCE_INVALID") {
+      return NextResponse.json({ error: "Rombel ini memiliki jenjang/tingkat tidak valid. Perbaiki datanya sebelum membuat kelas." }, { status: 400 });
+    }
+    if (error instanceof Error && error.message === "CLASS_REFERENCE_REQUIRED") {
+      return NextResponse.json({ error: "Kelas ini belum terhubung ke rombel, sehingga siswa tidak dapat disinkronkan." }, { status: 409 });
     }
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
       if (action === "create-major" || action === "update-major") {

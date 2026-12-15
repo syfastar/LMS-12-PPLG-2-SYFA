@@ -8,6 +8,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 
 const MENU = [
   { href: "/siswa/dashboard", label: "Dashboard", icon: "◫" },
+  { href: "/siswa/kelas", label: "Kelas Saya", icon: "🏫" },
   { href: "/siswa/materi", label: "Materi Pelajaran", icon: "📘" },
   { href: "/siswa/tugas", label: "Tugas Saya", icon: "📋" },
   { href: "/siswa/ujian", label: "Ujian & Kuis", icon: "📝" },

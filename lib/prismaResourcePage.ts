@@ -35,6 +35,7 @@ export async function getPrismaResourcePage(resource: string, user: { id: string
         Rombel: row.kelasReferensi?.label || "Belum dipetakan",
         Siswa: row._count.siswa,
         "Penugasan Guru/Mapel": row._count.guruMapel,
+        Detail: `${portal}/kelas/${row.id}`,
       })) };
     }
     case "jurusan": {
@@ -105,7 +106,6 @@ export async function getPrismaResourcePage(resource: string, user: { id: string
         orderBy: { createdAt: "desc" },
       });
       return { title: "Tugas", rows: rows.map((row) => ({
-        ID: row.id,
         Judul: row.judul,
         Guru: row.guru.nama,
         Mapel: row.mapel?.nama || "—",
@@ -127,7 +127,6 @@ export async function getPrismaResourcePage(resource: string, user: { id: string
         orderBy: { createdAt: "desc" },
       });
       return { title: "Asesmen, Ujian & Kuis", rows: rows.map((row) => ({
-        ID: row.id,
         Judul: row.judul,
         Tipe: row.tipe,
         Guru: row.guru.nama,

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { downloadCsv } from "@/components/csvDownload";
+import { buildClassReferenceLabel, SCHOOL_LEVELS } from "@/lib/schoolStructureShared";
 
 type Major = { id: string; nama: string };
 type Rombel = {
@@ -18,6 +19,17 @@ type Rombel = {
 };
 
 const emptyForm = { jenjang: "", tingkat: "", jurusanId: "", rombel: "" };
+
+function displayLabel(item: Rombel) {
+  return item.tingkat !== null && item.rombel
+    ? buildClassReferenceLabel({
+        jenjang: item.jenjang,
+        jurusanId: item.jurusanId,
+        tingkat: item.tingkat,
+        rombel: item.rombel,
+      }, item.jurusan)
+    : item.label;
+}
 
 async function postAction(data: Record<string, unknown>) {
   const response = await fetch("/api/admin/structure", {
@@ -50,7 +62,7 @@ export default function PrismaRombelManager({
   const [message, setMessage] = useState("");
 
   const visibleReferences = references.filter((item) =>
-    [item.label, item.jenjang, item.jurusan, item.rombel]
+    [displayLabel(item), item.jenjang, item.jurusan, item.rombel]
       .filter(Boolean)
       .join(" ")
       .toLocaleLowerCase("id-ID")
@@ -125,7 +137,7 @@ export default function PrismaRombelManager({
   }
 
   async function deleteReference(item: Rombel) {
-    if (!window.confirm(`Hapus rombel "${item.label}"?`)) return;
+    if (!window.confirm(`Hapus rombel "${displayLabel(item)}"?`)) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -165,15 +177,14 @@ export default function PrismaRombelManager({
   function exportRombels() {
     downloadCsv(
       "daftar-rombel.csv",
-      ["ID Rombel", "Label", "Jenjang", "Jurusan", "Tingkat", "Rombel", "ID Kelas", "Jumlah Siswa"],
+      ["Label", "Jenjang", "Jurusan", "Tingkat", "Rombel", "Kelas Pembelajaran", "Jumlah Siswa"],
       references.map((item) => [
-        item.id,
-        item.label,
+        displayLabel(item),
         item.jenjang,
         item.jurusan,
         item.tingkat,
         item.rombel,
-        item.kelas?.id || "",
+        item.kelas?.judul || "",
         item.students,
       ]),
     );
@@ -190,12 +201,12 @@ export default function PrismaRombelManager({
   }
 
   return (
-    <main className="space-y-6 p-4 sm:p-6 md:p-8 dark:text-gray-100">
+    <section id="rombel" className="space-y-6 p-4 sm:p-6 md:p-8 dark:text-gray-100">
       <header className="rounded-2xl border border-brand/10 bg-gradient-to-br from-white to-brand-light/50 p-5 shadow-sm sm:p-7 dark:from-gray-800 dark:to-gray-900">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">Manajemen Sekolah</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Rombongan Belajar</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">Kelola rombel secara terpisah. Rombel belum otomatis menjadi kelas pembelajaran.</p>
-        <Link href={`${basePath}/buat-kelas`} className="mt-4 inline-flex rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark">
+        <Link href="#buat-kelas" className="mt-4 inline-flex rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark">
           Buat Kelas dari Rombel
         </Link>
       </header>
@@ -210,7 +221,10 @@ export default function PrismaRombelManager({
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Buat struktur kelas siswa terlebih dahulu.</p>
           </div>
           <label className="block text-sm">Jenjang
-            <input value={form.jenjang} onChange={(event) => setForm((current) => ({ ...current, jenjang: event.target.value }))} required maxLength={50} placeholder="SMK" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+            <select value={form.jenjang} onChange={(event) => setForm((current) => ({ ...current, jenjang: event.target.value }))} required className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900">
+              <option value="">Pilih jenjang</option>
+              {SCHOOL_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
+            </select>
           </label>
           <label className="block text-sm">Jurusan
             <select value={form.jurusanId} onChange={(event) => setForm((current) => ({ ...current, jurusanId: event.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900">
@@ -220,7 +234,7 @@ export default function PrismaRombelManager({
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm">Tingkat
-              <input value={form.tingkat} onChange={(event) => setForm((current) => ({ ...current, tingkat: event.target.value }))} type="number" min={1} required className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+              <input value={form.tingkat} onChange={(event) => setForm((current) => ({ ...current, tingkat: event.target.value }))} type="number" min={form.jenjang === "SMP" ? 7 : 10} max={form.jenjang === "SMP" ? 9 : 12} required className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
             </label>
             <label className="text-sm">Nama Rombel
               <input value={form.rombel} onChange={(event) => setForm((current) => ({ ...current, rombel: event.target.value }))} required maxLength={50} placeholder="1" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
@@ -259,7 +273,7 @@ export default function PrismaRombelManager({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[850px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-700 dark:text-gray-300">
-                  <tr><th className="px-3 py-3">Rombel</th><th className="px-3 py-3">Jenjang / Jurusan</th><th className="px-3 py-3">Tingkat</th><th className="px-3 py-3">ID Rombel</th><th className="px-3 py-3">Kelas</th><th className="px-3 py-3">Siswa</th><th className="px-3 py-3">Aksi</th></tr>
+                  <tr><th className="px-3 py-3">Rombel</th><th className="px-3 py-3">Jenjang / Jurusan</th><th className="px-3 py-3">Tingkat</th><th className="px-3 py-3">Kelas</th><th className="px-3 py-3">Siswa</th><th className="px-3 py-3">Aksi</th></tr>
                 </thead>
                 <tbody>
                   {visibleReferences.map((item) => (
@@ -267,13 +281,16 @@ export default function PrismaRombelManager({
                       <td className="px-3 py-3 font-medium">
                         {editingId === item.id ? (
                           <form onSubmit={(event) => updateReference(event, item.id)} className="min-w-56 space-y-2">
-                            <input value={editingForm.jenjang} onChange={(event) => setEditingForm((current) => ({ ...current, jenjang: event.target.value }))} required maxLength={50} aria-label="Jenjang" className="w-full rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-900" />
+                            <select value={editingForm.jenjang} onChange={(event) => setEditingForm((current) => ({ ...current, jenjang: event.target.value }))} required aria-label="Jenjang" className="w-full rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-900">
+                              <option value="">Pilih jenjang</option>
+                              {SCHOOL_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
+                            </select>
                             <select value={editingForm.jurusanId} onChange={(event) => setEditingForm((current) => ({ ...current, jurusanId: event.target.value }))} aria-label="Jurusan" className="w-full rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-900">
                               <option value="">Tanpa jurusan</option>
                               {majors.map((major) => <option key={major.id} value={major.id}>{major.nama}</option>)}
                             </select>
                             <div className="flex gap-2">
-                              <input value={editingForm.tingkat} onChange={(event) => setEditingForm((current) => ({ ...current, tingkat: event.target.value }))} type="number" min={1} required aria-label="Tingkat" className="w-20 rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-900" />
+                              <input value={editingForm.tingkat} onChange={(event) => setEditingForm((current) => ({ ...current, tingkat: event.target.value }))} type="number" min={editingForm.jenjang === "SMP" ? 7 : 10} max={editingForm.jenjang === "SMP" ? 9 : 12} required aria-label="Tingkat" className="w-20 rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-900" />
                               <input value={editingForm.rombel} onChange={(event) => setEditingForm((current) => ({ ...current, rombel: event.target.value }))} required maxLength={50} aria-label="Nama rombel" className="min-w-0 flex-1 rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-900" />
                             </div>
                             <div className="flex gap-3">
@@ -283,17 +300,16 @@ export default function PrismaRombelManager({
                           </form>
                         ) : (
                           <>
-                            <span className="block">{item.label}</span>
+                            <span className="block">{displayLabel(item)}</span>
                             <span className="text-xs font-normal text-gray-500 dark:text-gray-400">{item.rombel ? `Rombel ${item.rombel}` : "Nama rombel belum ditentukan"}</span>
                           </>
                         )}
                       </td>
                       <td className="px-3 py-3">{item.jenjang}<span className="block text-xs text-gray-500 dark:text-gray-400">{item.jurusan || "Tanpa jurusan"}</span></td>
                       <td className="px-3 py-3">{item.tingkat ?? "—"}</td>
-                      <td className="max-w-40 break-all px-3 py-3 font-mono text-xs text-gray-500 dark:text-gray-400">{item.id}</td>
                       <td className="px-3 py-3">
                         {item.kelas ? (
-                          <Link href={`${basePath}/kelas`} className="text-brand hover:underline">{item.kelas.judul}</Link>
+                          <Link href={`${basePath}/kelas/${item.kelas.id}`} className="text-brand hover:underline">{item.kelas.judul}</Link>
                         ) : (
                           <Link href={`${basePath}/buat-kelas`} className="text-amber-700 hover:underline dark:text-amber-300">Belum dibuat</Link>
                         )}
@@ -315,6 +331,6 @@ export default function PrismaRombelManager({
           )}
         </section>
       </section>
-    </main>
+    </section>
   );
 }

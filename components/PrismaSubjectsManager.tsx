@@ -133,7 +133,7 @@ export default function PrismaSubjectsManager({ initialSubjects }: { initialSubj
   }
 
   function exportSubjects() {
-    downloadCsv("daftar-mapel.csv", ["ID Mapel", "Nama Mapel"], subjects.map(({ id, nama }) => [id, nama]));
+    downloadCsv("daftar-mapel.csv", ["Nama Mapel"], subjects.map(({ nama }) => [nama]));
   }
 
   return (
@@ -208,7 +208,6 @@ export default function PrismaSubjectsManager({ initialSubjects }: { initialSubj
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-700 dark:text-gray-300">
                 <tr>
-                  <th className="whitespace-nowrap px-4 py-3">ID Mapel</th>
                   <th className="px-4 py-3">Nama</th>
                   <th className="whitespace-nowrap px-4 py-3">Penugasan kelas/guru</th>
                   <th className="whitespace-nowrap px-4 py-3">Konten terkait</th>
@@ -218,7 +217,6 @@ export default function PrismaSubjectsManager({ initialSubjects }: { initialSubj
               <tbody>
                 {visibleSubjects.map((subject) => (
                   <tr key={subject.id} className="border-t border-gray-100 dark:border-gray-700">
-                    <td className="max-w-48 break-all px-4 py-3 font-mono text-xs text-gray-500 dark:text-gray-400">{subject.id}</td>
                     <td className="px-4 py-3 font-medium">
                       {editingId === subject.id ? (
                         <form onSubmit={(event) => renameSubject(event, subject.id)} className="flex min-w-56 gap-2">

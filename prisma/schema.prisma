@@ -101,6 +101,7 @@ model Jurusan {
 model KelasReferensi {
   id        String   @id @default(cuid())
   label     String   @unique
+  uniqueKey String   @unique @db.VarChar(64)
   jenjang   String
   tingkat   Int?
   rombel    String?

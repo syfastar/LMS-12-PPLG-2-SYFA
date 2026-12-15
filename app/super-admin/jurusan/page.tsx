@@ -1,9 +1,9 @@
+import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/session";
-import PrismaClassesPage from "@/components/PrismaClassesPage";
 
 export const dynamic = "force-dynamic";
 
 export default async function MajorsPage() {
   await requireStaff(["super_admin"]);
-  return <PrismaClassesPage role="super_admin" view="jurusan" />;
+  redirect("/super-admin/rombel#jurusan");
 }

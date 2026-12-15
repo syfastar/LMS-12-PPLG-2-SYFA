@@ -55,7 +55,6 @@ export async function POST(request: Request) {
       : [];
     const rombelByValue = new Map<string, (typeof rombels)[number]>();
     for (const rombel of rombels) {
-      rombelByValue.set(rombel.id.toLocaleLowerCase("id-ID"), rombel);
       rombelByValue.set(rombel.label.toLocaleLowerCase("id-ID"), rombel);
     }
 
@@ -91,7 +90,7 @@ export async function POST(request: Request) {
       } else if (roleValue === "SISWA" && !rombelInput) {
         issues.push({ row: row.rowNumber, reason: "Kelas/Rombel wajib diisi untuk akun Siswa." });
       } else if (roleValue === "SISWA" && !selectedRombel) {
-        issues.push({ row: row.rowNumber, reason: "Kelas/Rombel tidak cocok dengan ID atau label rombel yang terdaftar." });
+        issues.push({ row: row.rowNumber, reason: "Nama Kelas/Rombel tidak cocok dengan daftar rombel yang terdaftar." });
       } else if (roleValue === "GURU" && (!nip || nip.length > 30)) {
         issues.push({ row: row.rowNumber, reason: "NIP wajib diisi (maksimal 30 karakter)." });
       } else if (emailsInFile.has(email)) {

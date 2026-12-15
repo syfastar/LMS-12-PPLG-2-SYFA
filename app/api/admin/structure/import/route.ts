@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getApiUser } from "@/lib/session";
 import { canManageSchoolStructure } from "@/lib/permissions";
-import { createClassReference, createClassStructure } from "@/lib/schoolStructure";
+import {
+  createClassReference,
+  createClassStructure,
+  isValidClassGrade,
+  normalizeSchoolLevel,
+} from "@/lib/schoolStructure";
 import { mapSpreadsheetRows, readSpreadsheet, SpreadsheetInputError } from "@/lib/spreadsheetImport";
 
 export const dynamic = "force-dynamic";
@@ -45,13 +50,13 @@ export async function POST(request: Request) {
       const issues: Array<{ row: number; reason: string }> = [];
       const labelsInFile = new Set<string>();
       for (const row of rows) {
-        const jenjang = row.values.jenjang || "";
+        const jenjang = normalizeSchoolLevel(row.values.jenjang || "");
         const jurusan = row.values.jurusan || "";
         const tingkat = Number(row.values.tingkat);
         const rombel = row.values.rombel || "";
-        if (!jenjang || jenjang.length > 50 || (type === "kelas" && !jurusan) || jurusan.length > 150 ||
-          !Number.isInteger(tingkat) || tingkat < 1 || !rombel || rombel.length > 50) {
-          issues.push({ row: row.rowNumber, reason: "Jenjang, tingkat, atau rombel tidak valid." });
+        if (!jenjang || (type === "kelas" && !jurusan) || jurusan.length > 150 ||
+          !Number.isInteger(tingkat) || !isValidClassGrade(jenjang, tingkat) || !rombel || rombel.length > 50) {
+          issues.push({ row: row.rowNumber, reason: "Jenjang atau tingkat tidak cocok, atau data rombel tidak lengkap." });
           continue;
         }
 
