@@ -1,7 +1,6 @@
 import { requireSiswa } from "@/lib/session";
 import { getUjian } from "@/lib/queries";
 import { formatTanggal } from "@/lib/format";
-import Topbar from "@/components/Topbar";
 import Link from "next/link";
 import { getPrismaStudentAssessments, isModernPrismaId } from "@/lib/prismaLearning";
 
@@ -14,9 +13,7 @@ export default async function UjianPage() {
     : await getUjian(siswa);
 
   return (
-    <div>
-      <Topbar section="Exams" siswa={siswa} />
-      <div className="p-8">
+    <div className="p-8">
         <h1 className="text-2xl font-semibold mb-1">Ujian & Kuis</h1>
         <p className="text-gray-500 mb-6">Kerjakan ujian dan kuis yang tersedia</p>
 
@@ -82,7 +79,6 @@ export default async function UjianPage() {
             <p className="text-gray-400">Belum ada ujian untuk kelasmu.</p>
           )}
         </div>
-      </div>
     </div>
   );
 }

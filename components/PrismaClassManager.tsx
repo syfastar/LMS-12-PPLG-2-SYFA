@@ -5,7 +5,7 @@ import { downloadCsv } from "@/components/csvDownload";
 
 type InitialData = {
   classes: Array<{ id: string; judul: string; label: string; siswa: number; assignments: number }>;
-  references: Array<{ id: string; label: string; jenjang: string; tingkat: number | null; rombel: string | null; jurusan: string; kelas: string }>;
+  references: Array<{ id: string; label: string; jenjang: string; tingkat: number | null; rombel: string | null; jurusan: string; kelasId: string | null; kelas: string }>;
   subjects: Array<{ id: string; nama: string }>;
   teachers: Array<{ id: string; nama: string }>;
   majors: Array<{ id: string; nama: string }>;
@@ -52,6 +52,7 @@ export default function PrismaClassManager({ initialData }: { initialData: Initi
         tingkat: item.tingkat,
         rombel: item.rombel,
         jurusan: item.jurusan?.nama || "—",
+        kelasId: item.kelas?.id || null,
         kelas: item.kelas?.judul || "—",
       })),
       subjects: refreshed.subjects,
@@ -147,8 +148,10 @@ export default function PrismaClassManager({ initialData }: { initialData: Initi
   function exportClasses() {
     downloadCsv(
       "daftar-kelas-rombel.csv",
-      ["Jenjang", "Jurusan", "Tingkat", "Rombel", "Label", "Kelas"],
+      ["ID Rombel", "ID Kelas", "Jenjang", "Jurusan", "Tingkat", "Rombel", "Label", "Kelas"],
       data.references.map((item) => [
+        item.id,
+        item.kelasId || "",
         item.jenjang,
         item.jurusan,
         item.tingkat,
@@ -265,8 +268,8 @@ export default function PrismaClassManager({ initialData }: { initialData: Initi
             <button type="button" onClick={exportClasses} className="rounded-lg border px-3 py-2 text-sm">Ekspor CSV</button>
           </div>
           <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Kelas</th><th className="p-3">Rombel</th><th className="p-3">Siswa</th><th className="p-3">Guru/Mapel</th></tr></thead>
-            <tbody>{data.classes.map((item) => <tr key={item.id} className="border-t"><td className="p-3">{item.judul}</td><td className="p-3">{item.label}</td><td className="p-3">{item.siswa}</td><td className="p-3">{item.assignments}</td></tr>)}</tbody>
+            <thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Kelas</th><th className="p-3">ID Kelas</th><th className="p-3">Rombel</th><th className="p-3">Siswa</th><th className="p-3">Guru/Mapel</th></tr></thead>
+            <tbody>{data.classes.map((item) => <tr key={item.id} className="border-t"><td className="p-3">{item.judul}</td><td className="max-w-48 break-all p-3 font-mono text-xs text-gray-500">{item.id}</td><td className="p-3">{item.label}</td><td className="p-3">{item.siswa}</td><td className="p-3">{item.assignments}</td></tr>)}</tbody>
           </table>
         </div>
         <div className="overflow-x-auto rounded-xl border bg-white">
@@ -275,8 +278,8 @@ export default function PrismaClassManager({ initialData }: { initialData: Initi
             <button type="button" onClick={exportClasses} className="rounded-lg border px-3 py-2 text-sm">Ekspor CSV</button>
           </div>
           <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Label</th><th className="p-3">Jenjang</th><th className="p-3">Jurusan</th><th className="p-3">Kelas</th></tr></thead>
-            <tbody>{data.references.map((item) => <tr key={item.id} className="border-t"><td className="p-3">{item.label}</td><td className="p-3">{item.jenjang}</td><td className="p-3">{item.jurusan}</td><td className="p-3">{item.kelas}</td></tr>)}</tbody>
+            <thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Rombel</th><th className="p-3">ID Rombel</th><th className="p-3">Jenjang</th><th className="p-3">Jurusan</th><th className="p-3">Kelas</th><th className="p-3">ID Kelas</th></tr></thead>
+            <tbody>{data.references.map((item) => <tr key={item.id} className="border-t"><td className="p-3">{item.label}</td><td className="max-w-48 break-all p-3 font-mono text-xs text-gray-500">{item.id}</td><td className="p-3">{item.jenjang}</td><td className="p-3">{item.jurusan}</td><td className="p-3">{item.kelas}</td><td className="max-w-48 break-all p-3 font-mono text-xs text-gray-500">{item.kelasId || "—"}</td></tr>)}</tbody>
           </table>
         </div>
       </section>

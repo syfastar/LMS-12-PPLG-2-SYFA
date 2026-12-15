@@ -1,6 +1,5 @@
 import { requireSiswa } from "@/lib/session";
 import { getUjianDetail } from "@/lib/queries";
-import Topbar from "@/components/Topbar";
 import ExamRunner from "@/components/ExamRunner";
 import Link from "next/link";
 import PrismaExamRunner from "@/components/PrismaExamRunner";
@@ -45,7 +44,7 @@ export default async function UjianDetailPage(props) {
         </div>
       );
     } else if (detail.status !== "Tersedia") {
-      content = <div className="rounded-xl border bg-white p-8 text-center">{detail.status === "Ditutup" ? "Asesmen sudah ditutup." : "Asesmen belum dipublikasikan."}</div>;
+      content = <div className="rounded-xl border bg-white p-8 text-center">{detail.status === "Ditutup" ? "Asesmen sudah ditutup." : detail.status === "Belum ada soal" ? "Soal belum ditambahkan oleh pengajar." : "Asesmen belum dipublikasikan."}</div>;
     } else if (detail.soal.length === 0) {
       content = <div className="rounded-xl border bg-white p-8 text-center">Soal belum ditambahkan.</div>;
     } else {
@@ -53,10 +52,7 @@ export default async function UjianDetailPage(props) {
         questions={detail.soal} remainingSeconds={detail.remainingSeconds} initialAnswers={detail.jawaban} />;
     }
     return (
-      <div>
-        <Topbar section="Asesmen" siswa={siswa} />
-        <main className="mx-auto max-w-3xl p-6 md:p-8">{content}</main>
-      </div>
+      <main className="mx-auto max-w-3xl p-6 md:p-8">{content}</main>
     );
   }
 
@@ -108,9 +104,6 @@ export default async function UjianDetailPage(props) {
   }
 
   return (
-    <div>
-      <Topbar section="Exams" siswa={siswa} />
-      <div className="p-8 max-w-3xl mx-auto">{body}</div>
-    </div>
+    <div className="p-8 max-w-3xl mx-auto">{body}</div>
   );
 }

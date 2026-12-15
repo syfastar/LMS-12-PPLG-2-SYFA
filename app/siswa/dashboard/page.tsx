@@ -1,7 +1,6 @@
 import { requireSiswa } from "@/lib/session";
 import { getDashboard } from "@/lib/queries";
 import { formatTanggal } from "@/lib/format";
-import Topbar from "@/components/Topbar";
 import PrismaDashboard from "@/components/PrismaDashboard";
 import { getPrismaDashboard } from "@/lib/prismaDashboard";
 
@@ -38,9 +37,7 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <div>
-      <Topbar section="Dashboard" siswa={siswa} />
-      <div className="p-8">
+    <div className="p-8">
         <h1 className="text-2xl font-semibold mb-1">Dashboard Siswa</h1>
         <p className="text-gray-500 mb-6">
           {siswa.nama} · {siswa.kelas} · NIS: {siswa.nis} · {siswa.jurusan}
@@ -153,7 +150,6 @@ export default async function DashboardPage() {
             </table>
           </div>
         </div>
-      </div>
     </div>
   );
 }

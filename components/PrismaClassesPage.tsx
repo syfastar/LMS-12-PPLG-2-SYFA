@@ -13,7 +13,7 @@ export default async function PrismaClassesPage({ role }: { role: "admin" | "sup
       orderBy: { judul: "asc" },
     }),
     prisma.kelasReferensi.findMany({
-      include: { jurusan: { select: { nama: true } }, kelas: { select: { judul: true } } },
+      include: { jurusan: { select: { nama: true } }, kelas: { select: { id: true, judul: true } } },
       orderBy: [{ jenjang: "asc" }, { tingkat: "asc" }, { rombel: "asc" }],
     }),
     prisma.mapel.findMany({ orderBy: { nama: "asc" } }),
@@ -32,6 +32,7 @@ export default async function PrismaClassesPage({ role }: { role: "admin" | "sup
         references: references.map((item) => ({
           id: item.id, label: item.label, jenjang: item.jenjang, tingkat: item.tingkat,
           rombel: item.rombel, jurusan: item.jurusan?.nama || "—", kelas: item.kelas?.judul || "—",
+          kelasId: item.kelas?.id || null,
         })),
         subjects,
         teachers,

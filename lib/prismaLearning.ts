@@ -177,6 +177,7 @@ export async function getPrismaStudentAssessments(userId: string) {
     where: {
       status: StatusAsesmen.PROSES,
       publishedAt: { not: null },
+      soal: { some: {} },
       OR: [
         { kelasTujuan: { some: { kelasId: { in: classIds } } } },
         { siswaAccess: { some: { siswaId: userId } } },
@@ -255,6 +256,17 @@ export async function getPrismaStudentAssessmentDetail(userId: string, assessmen
         jumlahBenar: existing.jumlahBenar,
         jumlahSoal: existing.jumlahSoal,
       },
+      soal: [],
+      remainingSeconds: null,
+      jawaban: {},
+    };
+  }
+  if (assessment.soal.length === 0) {
+    return {
+      ujian: info,
+      status: "Belum ada soal",
+      sudahDikerjakan: false,
+      hasil: null,
       soal: [],
       remainingSeconds: null,
       jawaban: {},

@@ -1,7 +1,6 @@
 import { requireSiswa } from "@/lib/session";
 import { getMateri } from "@/lib/queries";
 import { formatTanggal } from "@/lib/format";
-import Topbar from "@/components/Topbar";
 import { getPrismaStudentMaterials, isModernPrismaId } from "@/lib/prismaLearning";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +12,7 @@ export default async function MateriPage() {
     : await getMateri(siswa.kelas);
 
   return (
-    <div>
-      <Topbar section="Materials" siswa={siswa} />
-      <div className="p-8">
+    <div className="p-8">
         <h1 className="text-2xl font-semibold mb-1">Materi Pelajaran</h1>
         <p className="text-gray-500 mb-6">Download dan akses materi dari guru Anda</p>
 
@@ -53,7 +50,6 @@ export default async function MateriPage() {
             <p className="text-gray-400 col-span-2">Belum ada materi untuk kelasmu.</p>
           )}
         </div>
-      </div>
     </div>
   );
 }

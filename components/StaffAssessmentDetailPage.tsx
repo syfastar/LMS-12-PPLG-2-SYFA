@@ -2,53 +2,16 @@ import { notFound, redirect } from "next/navigation";
 import { Role } from "@prisma/client";
 import { requireStaff } from "@/lib/session";
 import prisma from "@/lib/prisma";
-import Topbar from "@/components/Topbar";
-import PrismaExamRunner from "@/components/PrismaExamRunner";
-import { getPrismaStaffAssessmentDetail } from "@/lib/prismaLearning";
 import AssessmentResultsExport, { type AssessmentResultRow } from "@/components/AssessmentResultsExport";
 import AssessmentPackageExport, { type AssessmentPackage } from "@/components/AssessmentPackageExport";
+import AssessmentQuestionManager from "@/components/AssessmentQuestionManager";
 import { canManageLearningContent } from "@/lib/permissions";
 
 export default async function StaffAssessmentDetailPage({ id }: { id: string }) {
   const user = await requireStaff();
   const portal = user.role === "super_admin" ? "/super-admin" : `/${user.role}`;
   if (typeof user.id !== "string") redirect(`${portal}/asesmen`);
-  const canAttempt = user.role === "super_admin";
-  if (!canAttempt && !["guru", "kepsek", "kurikulum"].includes(user.role)) notFound();
-
-  if (canAttempt) {
-    const detail = await getPrismaStaffAssessmentDetail(user.id, user.role, id);
-    if (!detail) notFound();
-    let content;
-    if (detail.sudahDikerjakan) {
-      content = (
-        <section className="rounded-xl border bg-white p-8 text-center">
-          <h1 className="text-xl font-semibold">Percobaan akun {user.role === "super_admin" ? "Super Admin" : "Admin"} sudah dikirim</h1>
-          {detail.hasil.skor == null
-            ? <p className="mt-2 text-gray-600">Nilai menunggu penilaian esai.</p>
-            : <p className="mt-2 text-2xl font-semibold text-brand">Nilai: {detail.hasil.skor}</p>}
-          <p className="mt-2 text-sm text-gray-500">Percobaan staf tidak dihitung dalam nilai Siswa.</p>
-        </section>
-      );
-    } else if (detail.status !== "Tersedia") {
-      content = <section className="rounded-xl border bg-white p-8 text-center">{detail.status === "Ditutup" ? "Asesmen sudah ditutup." : "Asesmen belum dipublikasikan."}</section>;
-    } else if (detail.soal.length === 0) {
-      content = <section className="rounded-xl border bg-white p-8 text-center">Soal belum ditambahkan.</section>;
-    } else {
-      const apiPortal = user.role === "super_admin" ? "/api/super-admin" : "/api/admin";
-      content = <PrismaExamRunner assessmentId={detail.ujian.id} title={detail.ujian.judul}
-        questions={detail.soal} remainingSeconds={detail.remainingSeconds}
-        initialAnswers={detail.jawaban}
-        draftUrl={`${apiPortal}/asesmen/${detail.ujian.id}/draft`}
-        submitUrl={`${apiPortal}/asesmen/${detail.ujian.id}/submit`} />;
-    }
-    return (
-      <div>
-        <Topbar section="Mode Mengerjakan" siswa={user} roleLabel={user.role.replace("_", " ")} />
-        <main className="mx-auto max-w-3xl p-6 md:p-8">{content}</main>
-      </div>
-    );
-  }
+  if (!["super_admin", "guru", "kepsek", "kurikulum"].includes(user.role)) notFound();
 
   const assessment = await prisma.asesmen.findUnique({
     where: { id },
@@ -61,7 +24,9 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
         include: {
           opsi: {
             orderBy: [{ urutan: "asc" }, { id: "asc" }],
-            select: canManageLearningContent(user.role) ? { teks: true, isBenar: true } : { teks: true },
+            select: canManageLearningContent(user.role)
+              ? { id: true, teks: true, isBenar: true }
+              : { id: true, teks: true },
           },
         },
       },
@@ -118,9 +83,7 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
     dikumpulkan: submission.submittedAt!.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
   }));
   return (
-    <div>
-      <Topbar section="Detail Asesmen" siswa={user} roleLabel={user.role.replace("_", " ")} />
-      <main className="mx-auto max-w-4xl space-y-5 p-6 md:p-8">
+    <main className="mx-auto max-w-4xl space-y-5 p-6 md:p-8">
         <section className="rounded-xl border bg-white p-5">
           <h1 className="text-2xl font-semibold">{assessment.judul}</h1>
           <p className="mt-2 text-sm text-gray-600">
@@ -129,6 +92,22 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
           <p className="mt-1 text-sm text-gray-600">Kelas: {assessment.kelasTujuan.map(({ kelas }) => kelas.judul).join(", ") || "Tidak ditentukan"}</p>
           <p className="mt-1 text-sm text-gray-600">Status: {assessment.status}</p>
         </section>
+        {canExportKeys && (
+          <AssessmentQuestionManager
+            assessmentId={assessment.id}
+            initialQuestions={assessment.soal.map((question) => ({
+              id: question.id,
+              urutan: question.urutan,
+              tipe: question.tipe,
+              pertanyaan: question.pertanyaan,
+              opsi: question.opsi.map((option) => ({
+                id: option.id,
+                teks: option.teks,
+                isBenar: "isBenar" in option ? option.isBenar : false,
+              })),
+            }))}
+          />
+        )}
         <AssessmentPackageExport assessment={packageData} includeKeys={canExportKeys} />
         <AssessmentResultsExport title={assessment.judul} rows={resultRows} />
         <section className="space-y-3">
@@ -143,7 +122,6 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
           ))}
           {assessment.soal.length === 0 && <p className="text-sm text-gray-500">Belum ada soal.</p>}
         </section>
-      </main>
-    </div>
+    </main>
   );
 }

@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { requireStaff } from "@/lib/session";
 import prisma from "@/lib/prisma";
-import Topbar from "@/components/Topbar";
 import PrismaTaskDetail from "@/components/PrismaTaskDetail";
 
 export default async function StaffTaskDetailPage({ id }: { id: string }) {
@@ -37,15 +36,12 @@ export default async function StaffTaskDetailPage({ id }: { id: string }) {
   } : null;
 
   return (
-    <div>
-      <Topbar section="Detail Tugas" siswa={user} roleLabel={user.role.replace("_", " ")} />
-      <main className="p-6 md:p-8">
-        <PrismaTaskDetail taskId={task.id} title={task.judul} description={task.isi}
-          canAttempt={user.role === "super_admin"}
-          actorRole={user.role.toUpperCase()}
-          submitUrl={`${user.role === "super_admin" ? "/api/super-admin" : "/api/admin"}/tugas/${task.id}/submit`}
-          existingSubmission={existing} submissions={mappedSubmissions} />
-      </main>
-    </div>
+    <main className="p-6 md:p-8">
+      <PrismaTaskDetail taskId={task.id} title={task.judul} description={task.isi}
+        canAttempt={user.role === "super_admin"}
+        actorRole={user.role.toUpperCase()}
+        submitUrl={`${user.role === "super_admin" ? "/api/super-admin" : "/api/admin"}/tugas/${task.id}/submit`}
+        existingSubmission={existing} submissions={mappedSubmissions} />
+    </main>
   );
 }

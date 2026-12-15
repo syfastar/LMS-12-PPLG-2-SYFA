@@ -1,5 +1,4 @@
 import PrismaDashboard from "@/components/PrismaDashboard";
-import Topbar from "@/components/Topbar";
 import { getAdminStats } from "@/lib/admin";
 import { formatTanggalJam } from "@/lib/format";
 import { getPrismaDashboard } from "@/lib/prismaDashboard";
@@ -20,9 +19,7 @@ export default async function RoleDashboard({
         { label: "Menunggu Nilai", value: stats.menunggu },
       ];
       return (
-        <div>
-          <Topbar section="Dashboard" siswa={user} roleLabel="Guru" />
-          <main className="p-6 md:p-8">
+        <main className="p-6 md:p-8">
             <h1 className="mb-1 text-2xl font-semibold">Dashboard Guru</h1>
             <p className="mb-6 text-gray-500">Selamat datang, {user.nama}</p>
             <section className="grid grid-cols-2 gap-4 md:grid-cols-5">
@@ -52,8 +49,7 @@ export default async function RoleDashboard({
                 </tbody>
               </table>
             </section>
-          </main>
-        </div>
+        </main>
       );
     }
     return (

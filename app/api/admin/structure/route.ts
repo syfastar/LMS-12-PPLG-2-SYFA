@@ -28,10 +28,13 @@ export async function GET() {
       orderBy: { judul: "asc" },
     }),
     prisma.kelasReferensi.findMany({
-      include: { jurusan: { select: { nama: true } }, kelas: { select: { judul: true } } },
+      include: { jurusan: { select: { nama: true } }, kelas: { select: { id: true, judul: true } } },
       orderBy: [{ jenjang: "asc" }, { tingkat: "asc" }, { rombel: "asc" }],
     }),
-    prisma.mapel.findMany({ orderBy: { nama: "asc" } }),
+    prisma.mapel.findMany({
+      include: { _count: { select: { kelasGuruMapel: true, asesmen: true, tugas: true, materi: true } } },
+      orderBy: { nama: "asc" },
+    }),
     prisma.user.findMany({ where: { role: Role.GURU, status: "AKTIF" }, select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
     prisma.jurusan.findMany({ orderBy: { nama: "asc" } }),
   ]);
@@ -52,6 +55,36 @@ export async function POST(request: Request) {
       if (!nama || nama.length > 150) return NextResponse.json({ error: "Nama mapel wajib diisi (maksimal 150 karakter)." }, { status: 400 });
       const subject = await prisma.mapel.upsert({ where: { nama }, create: { nama }, update: {} });
       return NextResponse.json({ subject }, { status: 201 });
+    }
+
+    if (action === "rename-subject") {
+      const id = typeof data.id === "string" ? data.id.trim() : "";
+      const nama = typeof data.nama === "string" ? data.nama.trim() : "";
+      if (!id || !nama || nama.length > 150) {
+        return NextResponse.json({ error: "ID dan nama mapel wajib diisi (maksimal 150 karakter)." }, { status: 400 });
+      }
+      const existingSubject = await prisma.mapel.findUnique({ where: { id }, select: { id: true } });
+      if (!existingSubject) return NextResponse.json({ error: "Mapel tidak ditemukan." }, { status: 404 });
+      const subject = await prisma.mapel.update({ where: { id }, data: { nama } });
+      return NextResponse.json({ subject });
+    }
+
+    if (action === "delete-subject") {
+      const id = typeof data.id === "string" ? data.id.trim() : "";
+      if (!id) return NextResponse.json({ error: "ID mapel wajib diisi." }, { status: 400 });
+      const subject = await prisma.mapel.findUnique({
+        where: { id },
+        include: { _count: { select: { kelasGuruMapel: true, asesmen: true, tugas: true, materi: true } } },
+      });
+      if (!subject) return NextResponse.json({ error: "Mapel tidak ditemukan." }, { status: 404 });
+      const usage = subject._count.kelasGuruMapel + subject._count.asesmen + subject._count.tugas + subject._count.materi;
+      if (usage > 0) {
+        return NextResponse.json({
+          error: "Mapel masih dipakai oleh kelas, asesmen, tugas, atau materi. Lepas relasinya sebelum menghapus.",
+        }, { status: 409 });
+      }
+      await prisma.mapel.delete({ where: { id } });
+      return NextResponse.json({ deleted: true });
     }
 
     if (action === "bulk-subjects" || action === "bulk-majors") {
@@ -160,6 +193,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Label rombel sudah digunakan untuk struktur yang berbeda." }, { status: 409 });
     }
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      if (action === "rename-subject") {
+        return NextResponse.json({ error: "Nama mapel tersebut sudah digunakan." }, { status: 409 });
+      }
       return NextResponse.json({ error: "Data duplikat; periksa label rombel atau penugasan." }, { status: 409 });
     }
     console.error(error);

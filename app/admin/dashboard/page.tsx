@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/session";
 import { getAdminOverview } from "@/lib/admin";
-import Topbar from "@/components/Topbar";
 import PrismaDashboard from "@/components/PrismaDashboard";
 import { getPrismaDashboard } from "@/lib/prismaDashboard";
 
@@ -26,9 +25,7 @@ async function AdminOverview({ user, roleLabel }) {
   ];
 
   return (
-    <div>
-      <Topbar section="Dashboard" siswa={user} roleLabel={roleLabel} />
-      <div className="p-8">
+    <div className="p-8">
         <h1 className="text-2xl font-semibold mb-1">Dashboard {roleLabel}</h1>
         <p className="text-gray-500 mb-6">Selamat datang, {user.nama}</p>
 
@@ -76,7 +73,6 @@ async function AdminOverview({ user, roleLabel }) {
             </div>
           </div>
         </div>
-      </div>
     </div>
   );
 }
