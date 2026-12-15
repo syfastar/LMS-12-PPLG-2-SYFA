@@ -102,8 +102,8 @@ export async function POST(request: Request) {
       ? await prisma.user.findMany({ where: { OR: uniqueFilters }, select: { email: true, nis: true, nip: true } })
       : [];
     const existingEmails = new Set(existing.map((user) => user.email.toLowerCase()));
-    const existingNis = new Set(existing.map((user) => user.nis).filter((value): value is string => !!value));
-    const existingNip = new Set(existing.map((user) => user.nip).filter((value): value is string => !!value));
+    const existingNis = new Set(existing.flatMap((user) => user.nis ? [user.nis] : []));
+    const existingNip = new Set(existing.flatMap((user) => user.nip ? [user.nip] : []));
     const newAccounts = candidates.filter((account) => {
       const duplicate = existingEmails.has(account.email) ||
         (account.nis !== null && existingNis.has(account.nis)) ||
