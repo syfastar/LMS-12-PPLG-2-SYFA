@@ -2,6 +2,9 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ASSESSMENT_IMPORT_HEADERS, assessmentDocumentLines, type AssessmentPackage } from "@/components/AssessmentPackageExport";
+import { downloadDocx } from "@/components/docxDownload";
+import { downloadXlsx } from "@/components/xlsxDownload";
 
 type Option = { id: string; label: string };
 type Resource = "materi" | "tugas" | "asesmen";
@@ -19,6 +22,8 @@ export default function PrismaContentManager({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,7 +70,66 @@ export default function PrismaContentManager({
     }
   }
 
+  async function importAssessment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setImporting(true);
+    setImportError("");
+    try {
+      const response = await fetch("/api/admin/asesmen/import", {
+        method: "POST",
+        body: new FormData(form),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Impor asesmen gagal.");
+      const portal = window.location.pathname.split("/")[1];
+      router.push(`/${portal}/asesmen/${result.assessment.id}`);
+      router.refresh();
+    } catch (caught) {
+      setImportError(caught instanceof Error ? caught.message : "Impor asesmen gagal.");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function getImportTemplate() {
+    const sample: AssessmentPackage = {
+      title: "Ganti dengan judul asesmen",
+      type: "UJIAN",
+      subject: "Nama mapel persis seperti di sistem",
+      classes: ["Nama kelas persis seperti di sistem"],
+      durationMinutes: 60,
+      publishedAt: null,
+      deadlineAt: null,
+      description: "Ganti dengan instruksi",
+      questions: [{
+        type: "PILIHAN_GANDA",
+        prompt: "Ganti dengan pertanyaan",
+        options: [
+          { text: "Opsi benar", correct: true },
+          { text: "Opsi lain", correct: false },
+        ],
+      }],
+    };
+    return sample;
+  }
+
+  function downloadExcelTemplate() {
+    const sample = getImportTemplate();
+    downloadXlsx("template-impor-asesmen.xlsx", ASSESSMENT_IMPORT_HEADERS, [[
+      sample.title, sample.type, sample.subject, sample.classes.join("; "),
+      sample.durationMinutes, "", "", sample.description, "PILIHAN_GANDA",
+      sample.questions[0].prompt, "Opsi benar", "Opsi lain",
+      ...Array(8).fill(""), "A",
+    ]]);
+  }
+
+  function downloadWordTemplate() {
+    downloadDocx("template-impor-asesmen.docx", assessmentDocumentLines(getImportTemplate(), true));
+  }
+
   return (
+    <>
     <form onSubmit={submit} className="mb-6 grid gap-3 rounded-xl border bg-white p-5 md:grid-cols-2">
       <h2 className="font-semibold md:col-span-2">Buat {resource === "materi" ? "Materi" : resource === "tugas" ? "Tugas" : "Asesmen"}</h2>
       <label className="text-sm">Judul
@@ -117,5 +181,36 @@ export default function PrismaContentManager({
         </button>
       </div>
     </form>
+    {resource === "asesmen" && (
+      <section className="mb-6 space-y-4 rounded-xl border bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Impor Ujian / Kuis</h2>
+            <p className="mt-1 text-sm text-gray-500">Impor satu asesmen per file. Excel .xlsx, Word .docx, atau PDF teks (bukan scan), maksimal 4 MB.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={downloadExcelTemplate} className="rounded-lg border px-3 py-2 text-sm">Template Excel</button>
+            <button type="button" onClick={downloadWordTemplate} className="rounded-lg border px-3 py-2 text-sm">Template Word</button>
+          </div>
+        </div>
+        <form onSubmit={importAssessment} className="flex flex-wrap items-end gap-3">
+          <label className="min-w-64 flex-1 text-sm">File asesmen
+            <input name="file" type="file" accept=".xlsx,.docx,.pdf" required className="mt-1 block w-full rounded-lg border p-2 text-sm" />
+          </label>
+          <button disabled={importing} className="rounded-lg bg-brand px-4 py-2.5 text-sm text-white disabled:opacity-50">
+            {importing ? "Mengimpor..." : "Impor asesmen"}
+          </button>
+        </form>
+        <ul className="list-inside list-disc space-y-1 text-xs text-gray-500">
+          <li>Nama mapel dan judul kelas harus sudah ada di sistem; kelas dipisahkan dengan titik koma.</li>
+          <li>Waktu publikasi kosong berarti asesmen langsung terbit; isi waktu ISO jika ingin dijadwalkan.</li>
+          <li>Excel memakai satu baris per soal dan kolom Tipe Soal, Pertanyaan, Opsi A–J, serta Kunci Jawaban (contoh: A atau A,C).</li>
+          <li>Word/PDF memakai label Judul, Tipe, Mata Pelajaran, Kelas, Durasi Menit, lalu blok [SOAL PILIHAN_GANDA], [SOAL CHECKBOX], atau [SOAL ESSAY].</li>
+          <li>PDF harus punya teks yang bisa dipilih/disalin. PDF hasil ekspor Lumina bisa diimpor kembali.</li>
+        </ul>
+        {importError && <p role="alert" className="text-sm text-status-pending">{importError}</p>}
+      </section>
+    )}
+    </>
   );
 }

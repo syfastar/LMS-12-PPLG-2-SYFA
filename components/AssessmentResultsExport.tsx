@@ -29,6 +29,13 @@ export default function AssessmentResultsExport({
   title: string;
   rows: AssessmentResultRow[];
 }) {
+  function printResults() {
+    const cleanup = () => delete document.body.dataset.printTarget;
+    document.body.dataset.printTarget = "assessment-results";
+    window.addEventListener("afterprint", cleanup, { once: true });
+    window.print();
+  }
+
   function exportExcel() {
     downloadXlsx(
       `nilai-${filenamePart(title)}.xlsx`,
@@ -41,8 +48,9 @@ export default function AssessmentResultsExport({
     <section className="space-y-3 rounded-xl border bg-white p-5">
       <style>{`
         @media print {
-          body * { visibility: hidden !important; }
-          #assessment-results-print, #assessment-results-print * { visibility: visible !important; }
+          body[data-print-target="assessment-results"] * { visibility: hidden !important; }
+          body[data-print-target="assessment-results"] #assessment-results-print,
+          body[data-print-target="assessment-results"] #assessment-results-print * { visibility: visible !important; }
           #assessment-results-print { position: absolute; inset: 0 auto auto 0; width: 100%; padding: 16px; }
           #assessment-results-print table { width: 100%; border-collapse: collapse; font-size: 10pt; }
           #assessment-results-print th, #assessment-results-print td { border: 1px solid #777; padding: 6px; text-align: left; }
@@ -59,7 +67,7 @@ export default function AssessmentResultsExport({
           <button type="button" onClick={exportExcel} disabled={rows.length === 0} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
             Ekspor Excel (.xlsx)
           </button>
-          <button type="button" onClick={() => window.print()} disabled={rows.length === 0} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
+          <button type="button" onClick={printResults} disabled={rows.length === 0} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
             Cetak / Simpan PDF
           </button>
         </div>

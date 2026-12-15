@@ -105,6 +105,16 @@ Pada detail asesmen, hasil Siswa juga dapat diekspor sebagai workbook Excel `.xl
 Tombol Cetak membuka dialog cetak browser; pilih **Save as PDF / Simpan sebagai PDF**
 untuk menyimpan rekap nilai menjadi PDF.
 
+Detail Ujian/Kuis menyediakan ekspor paket asesmen `.xlsx`, `.docx`, dan PDF
+(melalui dialog cetak). Impor tersedia untuk ketiga format, satu asesmen per file,
+maksimal 4 MB dan 250 soal. Gunakan tombol template Excel/Word di menu Asesmen.
+Excel menggunakan satu baris per soal dengan metadata asesmen pada baris pertama
+(metadata yang diulang harus konsisten). Word/PDF memakai label dan blok soal pada
+template; PDF harus berisi teks, bukan hasil scan. Pilih tipe soal `PILIHAN_GANDA`,
+`CHECKBOX`, atau `ESSAY`; opsi memakai label A–J, dan kunci pilihan memakai label
+seperti `A` atau `A,C`. Nama mapel dan kelas harus cocok dengan data yang sudah ada.
+Impor membuat asesmen baru dan tidak mengubah asesmen yang sudah ada.
+
 ## Catatan
 
 - **Upload file** disimpan di tabel `berkas` (database), maksimal **4 MB** per file

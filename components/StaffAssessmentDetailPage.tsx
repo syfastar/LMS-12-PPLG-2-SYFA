@@ -6,6 +6,8 @@ import Topbar from "@/components/Topbar";
 import PrismaExamRunner from "@/components/PrismaExamRunner";
 import { getPrismaStaffAssessmentDetail } from "@/lib/prismaLearning";
 import AssessmentResultsExport, { type AssessmentResultRow } from "@/components/AssessmentResultsExport";
+import AssessmentPackageExport, { type AssessmentPackage } from "@/components/AssessmentPackageExport";
+import { canManageLearningContent } from "@/lib/permissions";
 
 export default async function StaffAssessmentDetailPage({ id }: { id: string }) {
   const user = await requireStaff();
@@ -56,11 +58,35 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
       kelasTujuan: { include: { kelas: { select: { judul: true } } } },
       soal: {
         orderBy: [{ urutan: "asc" }, { id: "asc" }],
-        include: { opsi: { orderBy: [{ urutan: "asc" }, { id: "asc" }], select: { teks: true } } },
+        include: {
+          opsi: {
+            orderBy: [{ urutan: "asc" }, { id: "asc" }],
+            select: canManageLearningContent(user.role) ? { teks: true, isBenar: true } : { teks: true },
+          },
+        },
       },
     },
   });
   if (!assessment || (user.role === "guru" && assessment.guruId !== user.id)) notFound();
+  const canExportKeys = canManageLearningContent(user.role);
+  const packageData: AssessmentPackage = {
+    title: assessment.judul,
+    type: assessment.tipe,
+    subject: assessment.mapel?.nama || "",
+    classes: assessment.kelasTujuan.map(({ kelas }) => kelas.judul),
+    durationMinutes: assessment.durasiMenit,
+    publishedAt: assessment.publishedAt?.toISOString() || null,
+    deadlineAt: assessment.deadlineAt?.toISOString() || null,
+    description: assessment.deskripsi || "",
+    questions: assessment.soal.map((question) => ({
+      type: question.tipe,
+      prompt: question.pertanyaan,
+      options: question.opsi.map((option) => ({
+        text: option.teks,
+        correct: "isBenar" in option ? option.isBenar : false,
+      })),
+    })),
+  };
   const submissions = await prisma.submission.findMany({
     where: { asesmenId: id, submittedAt: { not: null }, actor: { role: Role.SISWA } },
     select: {
@@ -103,6 +129,7 @@ export default async function StaffAssessmentDetailPage({ id }: { id: string }) 
           <p className="mt-1 text-sm text-gray-600">Kelas: {assessment.kelasTujuan.map(({ kelas }) => kelas.judul).join(", ") || "Tidak ditentukan"}</p>
           <p className="mt-1 text-sm text-gray-600">Status: {assessment.status}</p>
         </section>
+        <AssessmentPackageExport assessment={packageData} includeKeys={canExportKeys} />
         <AssessmentResultsExport title={assessment.judul} rows={resultRows} />
         <section className="space-y-3">
           <h2 className="font-semibold">Soal (kunci jawaban tidak ditampilkan)</h2>
