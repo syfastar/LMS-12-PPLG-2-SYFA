@@ -33,7 +33,7 @@ export default async function PrismaClassesPage({
             jurusan: { select: { nama: true } },
           },
         },
-        _count: { select: { siswa: true, guruMapel: true, pengumuman: true, asesmenKelas: true, materiKelas: true, tugasKelas: true } },
+        _count: { select: { siswa: true, guruMapel: true } },
       },
       orderBy: { judul: "asc" },
     });
@@ -48,7 +48,6 @@ export default async function PrismaClassesPage({
       referenceLabel: item.kelasReferensi?.label || null,
       students: item._count.siswa,
       assignments: item._count.guruMapel,
-      usageCount: Object.values(item._count).reduce((total, count) => total + count, 0),
     }))} />;
   }
 

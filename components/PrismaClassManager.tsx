@@ -15,7 +15,6 @@ type SchoolClass = {
   referenceLabel: string | null;
   students: number;
   assignments: number;
-  usageCount: number;
 };
 
 async function postAction(data: Record<string, unknown>) {
@@ -88,10 +87,6 @@ export default function PrismaClassManager({
       _count: {
         siswa: number;
         guruMapel: number;
-        pengumuman: number;
-        asesmenKelas: number;
-        materiKelas: number;
-        tugasKelas: number;
       };
     }) => ({
       id: item.id,
@@ -104,7 +99,6 @@ export default function PrismaClassManager({
       referenceLabel: item.kelasReferensi?.label || null,
       students: item._count.siswa,
       assignments: item._count.guruMapel,
-      usageCount: Object.values(item._count).reduce((total, count) => total + count, 0),
     })));
   }
 
@@ -126,7 +120,7 @@ export default function PrismaClassManager({
   }
 
   async function deleteClass(item: SchoolClass) {
-    if (!window.confirm(`Hapus kelas "${item.judul}"? Rombelnya tetap tersimpan dan bisa dipakai kembali.`)) return;
+    if (!window.confirm(`Hapus kelas "${item.judul}"? Siswa, Guru, dan rombel tetap tersimpan. Penugasan dan target kelas dilepas, tetapi materi, tugas, asesmen, pengumuman, nilai, dan submission tetap disimpan.`)) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -282,7 +276,7 @@ export default function PrismaClassManager({
                       <div className="absolute right-0 top-10 z-20 w-40 rounded-xl border bg-white p-1.5 shadow-xl dark:border-gray-600 dark:bg-gray-800">
                         <Link href={`${basePath}/kelas/${item.id}`} onClick={() => setMenuId("")} className="block rounded-lg px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">Lihat kelas</Link>
                         <button type="button" onClick={() => { setEditingId(item.id); setEditingTitle(item.judul); setMenuId(""); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-700">Ubah nama</button>
-                        <button type="button" disabled={busy || item.usageCount > 0} title={item.usageCount > 0 ? "Kelas masih memiliki relasi" : undefined} onClick={() => { setMenuId(""); void deleteClass(item); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950/30">Hapus</button>
+                        <button type="button" disabled={busy} onClick={() => { setMenuId(""); void deleteClass(item); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950/30">Hapus</button>
                       </div>
                     )}
                   </div>
@@ -304,7 +298,7 @@ export default function PrismaClassManager({
           <section role="dialog" aria-modal="true" aria-labelledby="delete-all-classes-title" className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-800">
             <h2 id="delete-all-classes-title" className="text-lg font-semibold">Konfirmasi hapus massal</h2>
             <p className="mt-3 text-sm text-red-700">
-              Semua kelas pembelajaran akan dihapus beserta relasi siswa, penugasan guru/mapel, pengumuman, dan target materi/tugas/asesmen.
+              Semua kelas pembelajaran akan dihapus. Akun siswa/guru, rombel, materi, tugas, asesmen, pengumuman, nilai, dan submission tetap tersimpan; hanya relasi kelas yang dilepas.
             </p>
             <label className="mt-4 block text-sm">
               Ketik <strong>HAPUS SEMUA KELAS</strong>

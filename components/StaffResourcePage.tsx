@@ -3,9 +3,10 @@ import { requireStaff } from "@/lib/session";
 import { getResource, listRows, loadRefOptions, serializeResource } from "@/lib/resources";
 import ResourceManager from "@/components/ResourceManager";
 import PrismaResourceTable from "@/components/PrismaResourceTable";
+import PrismaClassCards from "@/components/PrismaClassCards";
 import { getPrismaResourcePage, modernResourcePermissions } from "@/lib/prismaResourcePage";
 import prisma from "@/lib/prisma";
-import PrismaContentManager from "@/components/PrismaContentManager";
+import PrismaContentDialog from "@/components/PrismaContentDialog";
 import PrismaPerformancePage from "@/components/PrismaPerformancePage";
 import PrismaSubjectsManager from "@/components/PrismaSubjectsManager";
 import PrismaContentLibrary from "@/components/PrismaContentLibrary";
@@ -29,6 +30,15 @@ export default async function StaffResourcePage({ resource }: { resource: string
     }
     const data = await getPrismaResourcePage(resource, { id: user.id, role: user.role });
     if (!data) notFound();
+    if (resource === "kelas") {
+      return <PrismaClassCards rows={data.rows as Array<{
+        Kelas: string;
+        Rombel: string;
+        Siswa: number;
+        "Penugasan Guru/Mapel": number;
+        Detail: string;
+      }>} />;
+    }
     const canCreateContent = ["materi", "tugas", "asesmen"].includes(resource) &&
       ["admin", "super_admin", "guru"].includes(user.role);
     const canReadContent = modernResourcePermissions[user.role]?.includes(resource) || false;
@@ -62,7 +72,7 @@ export default async function StaffResourcePage({ resource }: { resource: string
     return (
       <main className="p-6 md:p-8">
         {canCreateContent && (
-          <PrismaContentManager
+          <PrismaContentDialog
             resource={resource as "materi" | "tugas" | "asesmen"}
             {...options}
             mapelRequired={user.role === "guru"}

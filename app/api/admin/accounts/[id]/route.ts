@@ -174,12 +174,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           createdAt: true,
           jenisKelamin: true,
           kelasReferensiId: true,
-          kelasReferensi: { select: { id: true, label: true } },
+          kelasReferensi: {
+            select: {
+              id: true,
+              label: true,
+              jurusan: { select: { id: true, nama: true } },
+              kelas: { select: { id: true, judul: true } },
+            },
+          },
           kelasGuruMapel: {
             select: {
               kelasId: true,
               mapelId: true,
-              kelas: { select: { judul: true, kelasReferensi: { select: { label: true } } } },
+              kelas: { select: { id: true, judul: true, kelasReferensi: { select: { label: true } } } },
               mapel: { select: { nama: true } },
             },
           },

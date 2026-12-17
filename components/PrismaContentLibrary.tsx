@@ -2,6 +2,7 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import ClassMultiSelect from "@/components/ClassMultiSelect";
 
 type ContentRow = Record<string, string | number>;
 type Option = { id: string; label: string };
@@ -158,11 +159,14 @@ export default function PrismaContentLibrary({
               <label className="block text-sm">Judul
                 <input name="judul" defaultValue={String(rows.find((row) => String(row.ID) === editingId)?.Judul || "")} required maxLength={255} className="mt-1 w-full rounded-lg border p-2.5" />
               </label>
-              <label className="block text-sm">Target kelas (kosongkan jika tidak ingin ditargetkan)
-                <select name="kelasIds" multiple size={Math.min(Math.max(classes.length, 2), 6)} value={targetIds} onChange={(event) => setTargetIds(Array.from(event.target.selectedOptions, (option) => option.value))} className="mt-1 w-full rounded-lg border p-2">
-                  {classes.map((kelas) => <option key={kelas.id} value={kelas.id}>{kelas.label}</option>)}
-                </select>
-              </label>
+              <ClassMultiSelect
+                classes={classes}
+                selectedIds={targetIds}
+                onChange={setTargetIds}
+                label="Target kelas (opsional, bisa pilih lebih dari satu)"
+                emptyMessage="Belum ada kelas yang diampu."
+              />
+              {targetIds.map((id) => <input key={id} type="hidden" name="kelasIds" value={id} />)}
               {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
             </div>
             <div className="mt-5 flex justify-end gap-2">

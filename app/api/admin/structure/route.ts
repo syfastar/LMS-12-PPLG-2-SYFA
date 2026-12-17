@@ -43,7 +43,7 @@ export async function GET() {
             jurusan: { select: { nama: true } },
           },
         },
-        _count: { select: { siswa: true, guruMapel: true, pengumuman: true, asesmenKelas: true, materiKelas: true, tugasKelas: true } },
+        _count: { select: { siswa: true, guruMapel: true } },
       },
       orderBy: { judul: "asc" },
     }),
@@ -273,18 +273,19 @@ export async function POST(request: Request) {
     if (action === "delete-class") {
       const id = typeof data.id === "string" ? data.id.trim() : "";
       if (!id) return NextResponse.json({ error: "Pilih kelas terlebih dahulu." }, { status: 400 });
-      const kelas = await prisma.kelas.findUnique({
-        where: { id },
-        include: { _count: { select: { siswa: true, guruMapel: true, pengumuman: true, asesmenKelas: true, materiKelas: true, tugasKelas: true } } },
+      const deleted = await prisma.$transaction(async (tx) => {
+        const kelas = await tx.kelas.findUnique({ where: { id }, select: { id: true } });
+        if (!kelas) return false;
+        await tx.kelasSiswa.deleteMany({ where: { kelasId: id } });
+        await tx.kelasGuruMapel.deleteMany({ where: { kelasId: id } });
+        await tx.materiKelas.deleteMany({ where: { kelasId: id } });
+        await tx.tugasKelas.deleteMany({ where: { kelasId: id } });
+        await tx.asesmenKelas.deleteMany({ where: { kelasId: id } });
+        await tx.pengumuman.updateMany({ where: { kelasId: id }, data: { kelasId: null } });
+        await tx.kelas.delete({ where: { id } });
+        return true;
       });
-      if (!kelas) return NextResponse.json({ error: "Kelas tidak ditemukan." }, { status: 404 });
-      const usageCount = Object.values(kelas._count).reduce((total, count) => total + count, 0);
-      if (usageCount > 0) {
-        return NextResponse.json({
-          error: "Kelas masih memiliki siswa, guru, atau konten pembelajaran. Lepas relasi tersebut sebelum menghapus.",
-        }, { status: 409 });
-      }
-      await prisma.kelas.delete({ where: { id } });
+      if (!deleted) return NextResponse.json({ error: "Kelas tidak ditemukan." }, { status: 404 });
       return NextResponse.json({ deleted: true });
     }
 
@@ -293,15 +294,19 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Ketik HAPUS SEMUA KELAS untuk melanjutkan." }, { status: 400 });
       }
       const deleted = await prisma.$transaction(async (tx) => {
+        const classes = await tx.kelas.findMany({ select: { id: true } });
+        const classIds = classes.map(({ id }) => id);
+        if (!classIds.length) return 0;
         await tx.kelasSiswa.deleteMany();
         await tx.kelasGuruMapel.deleteMany();
-        await tx.pengumuman.deleteMany();
         await tx.asesmenKelas.deleteMany();
         await tx.materiKelas.deleteMany();
         await tx.tugasKelas.deleteMany();
-        return tx.kelas.deleteMany();
+        await tx.pengumuman.updateMany({ where: { kelasId: { in: classIds } }, data: { kelasId: null } });
+        const result = await tx.kelas.deleteMany({ where: { id: { in: classIds } } });
+        return result.count;
       });
-      return NextResponse.json({ deleted: deleted.count });
+      return NextResponse.json({ deleted });
     }
 
     if (action === "create-subject") {

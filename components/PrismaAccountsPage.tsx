@@ -19,12 +19,19 @@ export default async function PrismaAccountsPage({ role }: { role: "admin" | "su
       createdAt: true,
       jenisKelamin: true,
       kelasReferensiId: true,
-      kelasReferensi: { select: { id: true, label: true } },
+      kelasReferensi: {
+        select: {
+          id: true,
+          label: true,
+          jurusan: { select: { id: true, nama: true } },
+          kelas: { select: { id: true, judul: true } },
+        },
+      },
       kelasGuruMapel: {
         select: {
           kelasId: true,
           mapelId: true,
-          kelas: { select: { judul: true, kelasReferensi: { select: { label: true } } } },
+          kelas: { select: { id: true, judul: true, kelasReferensi: { select: { label: true } } } },
           mapel: { select: { nama: true } },
         },
       },
@@ -32,7 +39,14 @@ export default async function PrismaAccountsPage({ role }: { role: "admin" | "su
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
   const rombels = await prisma.kelasReferensi.findMany({
-    select: { id: true, label: true, jenjang: true, kelas: { select: { id: true, judul: true } } },
+    select: {
+      id: true,
+      label: true,
+      jenjang: true,
+      jurusanId: true,
+      jurusan: { select: { nama: true } },
+      kelas: { select: { id: true, judul: true } },
+    },
     orderBy: [{ jenjang: "asc" }, { tingkat: "asc" }, { rombel: "asc" }],
   });
   const subjects = await prisma.mapel.findMany({
@@ -53,6 +67,8 @@ export default async function PrismaAccountsPage({ role }: { role: "admin" | "su
           id: rombel.id,
           label: rombel.label,
           jenjang: rombel.jenjang,
+          jurusanId: rombel.jurusanId,
+          jurusan: rombel.jurusan?.nama || null,
           kelas: rombel.kelas?.judul || null,
           kelasId: rombel.kelas?.id || null,
         }))}

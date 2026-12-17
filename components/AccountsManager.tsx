@@ -14,16 +14,29 @@ type Account = {
   createdAt: string;
   jenisKelamin: string | null;
   kelasReferensiId: string | null;
-  kelasReferensi: { id: string; label: string } | null;
+  kelasReferensi: {
+    id: string;
+    label: string;
+    jurusan: { id: string; nama: string } | null;
+    kelas: { id: string; judul: string } | null;
+  } | null;
   kelasGuruMapel: Array<{
     kelasId: string;
     mapelId: string;
-    kelas: { judul: string; kelasReferensi: { label: string } | null };
+    kelas: { id: string; judul: string; kelasReferensi: { label: string } | null };
     mapel: { nama: string };
   }>;
 };
 
-type RombelOption = { id: string; label: string; jenjang: string; kelas: string | null; kelasId: string | null };
+type RombelOption = {
+  id: string;
+  label: string;
+  jenjang: string;
+  jurusanId: string | null;
+  jurusan: string | null;
+  kelas: string | null;
+  kelasId: string | null;
+};
 type SubjectOption = { id: string; nama: string };
 type TeacherAssignment = { kelasId: string; mapelId: string };
 
@@ -77,16 +90,61 @@ export default function AccountsManager({
   const [importIssues, setImportIssues] = useState<ImportIssue[]>([]);
   const [role, setRole] = useState("GURU");
   const [roleFilter, setRoleFilter] = useState("SEMUA");
+  const [searchFilter, setSearchFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [majorFilter, setMajorFilter] = useState("");
+  const [classFilter, setClassFilter] = useState("");
+  const [rombelFilter, setRombelFilter] = useState("");
+  const [subjectFilter, setSubjectFilter] = useState("");
+  const [menuAccountId, setMenuAccountId] = useState("");
   const [kelasReferensiId, setKelasReferensiId] = useState("");
   const [teacherAssignments, setTeacherAssignments] = useState<TeacherAssignment[]>([]);
   const [teacherAssignmentsDirty, setTeacherAssignmentsDirty] = useState(false);
   const availableRoles = allowPrivilegedRoles
     ? roleOptions
     : roleOptions.filter(([value]) => value === "SISWA" || value === "GURU");
-  const visibleUsers = roleFilter === "SEMUA"
-    ? users
-    : users.filter((account) => account.role === roleFilter);
+  const majorOptions = [...new Map(availableRombels
+    .filter((rombel) => rombel.jurusanId && rombel.jurusan)
+    .map((rombel) => [rombel.jurusanId as string, rombel.jurusan as string])).entries()]
+    .map(([id, nama]) => ({ id, nama }));
+  const classOptions = [...new Map(availableRombels
+    .filter((rombel) => rombel.kelasId && rombel.kelas)
+    .map((rombel) => [rombel.kelasId as string, rombel.kelas as string])).entries()]
+    .map(([id, nama]) => ({ id, nama }));
+  const visibleUsers = users.filter((account) => {
+    if (roleFilter !== "SEMUA" && account.role !== roleFilter) return false;
+    if (statusFilter && account.status !== statusFilter) return false;
+    const searchable = [account.nama, account.email, account.nis, account.nip].filter(Boolean).join(" ").toLocaleLowerCase("id-ID");
+    if (searchFilter && !searchable.includes(searchFilter.trim().toLocaleLowerCase("id-ID"))) return false;
+    if (roleFilter === "SISWA") {
+      if (majorFilter && account.kelasReferensi?.jurusan?.id !== majorFilter) return false;
+      if (classFilter && account.kelasReferensi?.kelas?.id !== classFilter) return false;
+      if (rombelFilter && account.kelasReferensi?.id !== rombelFilter) return false;
+    }
+    if (roleFilter === "GURU") {
+      if (subjectFilter && !account.kelasGuruMapel.some((assignment) => assignment.mapelId === subjectFilter)) return false;
+      if (classFilter && !account.kelasGuruMapel.some((assignment) => assignment.kelasId === classFilter)) return false;
+    }
+    return true;
+  });
   const roleFilterCount = (value: string) => users.filter((account) => account.role === value).length;
+
+  function changeRoleFilter(value: string) {
+    setRoleFilter(value);
+    setMajorFilter("");
+    setClassFilter("");
+    setRombelFilter("");
+    setSubjectFilter("");
+  }
+
+  function resetListFilters() {
+    setSearchFilter("");
+    setStatusFilter("");
+    setMajorFilter("");
+    setClassFilter("");
+    setRombelFilter("");
+    setSubjectFilter("");
+  }
 
   function openCreateAccount() {
     setEditingAccount(null);
@@ -486,7 +544,7 @@ export default function AccountsManager({
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter akun berdasarkan role">
             <button
               type="button"
-              onClick={() => setRoleFilter("SEMUA")}
+              onClick={() => changeRoleFilter("SEMUA")}
               aria-pressed={roleFilter === "SEMUA"}
               className={`rounded-full px-3 py-1.5 text-sm ${roleFilter === "SEMUA" ? "bg-brand text-white" : "border text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"}`}
             >
@@ -496,7 +554,7 @@ export default function AccountsManager({
               <button
                 key={value}
                 type="button"
-                onClick={() => setRoleFilter(value)}
+                onClick={() => changeRoleFilter(value)}
                 aria-pressed={roleFilter === value}
                 className={`rounded-full px-3 py-1.5 text-sm ${roleFilter === value ? "bg-brand text-white" : "border text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"}`}
               >
@@ -504,11 +562,60 @@ export default function AccountsManager({
               </button>
             ))}
           </div>
+          <div className="grid gap-3 rounded-lg bg-gray-50 p-3 sm:grid-cols-2 lg:grid-cols-4 dark:bg-gray-900">
+            {roleFilter === "SISWA" && <>
+              <label className="text-xs text-gray-600 dark:text-gray-300">Jurusan
+                <select value={majorFilter} onChange={(event) => setMajorFilter(event.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800">
+                  <option value="">Semua jurusan</option>
+                  {majorOptions.map((item) => <option key={item.id} value={item.id}>{item.nama}</option>)}
+                </select>
+              </label>
+              <label className="text-xs text-gray-600 dark:text-gray-300">Kelas
+                <select value={classFilter} onChange={(event) => setClassFilter(event.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800">
+                  <option value="">Semua kelas</option>
+                  {classOptions.map((item) => <option key={item.id} value={item.id}>{item.nama}</option>)}
+                </select>
+              </label>
+              <label className="text-xs text-gray-600 dark:text-gray-300">Rombel
+                <select value={rombelFilter} onChange={(event) => setRombelFilter(event.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800">
+                  <option value="">Semua rombel</option>
+                  {availableRombels.map((rombel) => <option key={rombel.id} value={rombel.id}>{rombel.label}</option>)}
+                </select>
+              </label>
+            </>}
+            {roleFilter === "GURU" && <>
+              <label className="text-xs text-gray-600 dark:text-gray-300">Mata pelajaran
+                <select value={subjectFilter} onChange={(event) => setSubjectFilter(event.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800">
+                  <option value="">Semua mata pelajaran</option>
+                  {availableSubjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.nama}</option>)}
+                </select>
+              </label>
+              <label className="text-xs text-gray-600 dark:text-gray-300">Kelas
+                <select value={classFilter} onChange={(event) => setClassFilter(event.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800">
+                  <option value="">Semua kelas</option>
+                  {classOptions.map((item) => <option key={item.id} value={item.id}>{item.nama}</option>)}
+                </select>
+              </label>
+            </>}
+            <label className="text-xs text-gray-600 dark:text-gray-300">Status akun
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800">
+                <option value="">Semua status</option>
+                <option value="AKTIF">Aktif</option>
+                <option value="NONAKTIF">Nonaktif</option>
+              </select>
+            </label>
+            <label className="text-xs text-gray-600 dark:text-gray-300">Cari akun
+              <input type="search" value={searchFilter} onChange={(event) => setSearchFilter(event.target.value)} placeholder="Nama, email, NIS/NIP..." className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800" />
+            </label>
+            <div className="flex items-end">
+              <button type="button" onClick={resetListFilters} className="rounded-lg border bg-white px-3 py-2 text-sm hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-800 dark:hover:bg-gray-700">Reset filter</button>
+            </div>
+          </div>
         </div>
         <div className="max-h-[60vh] overflow-auto">
           <table className="w-full min-w-[850px] text-left text-sm">
             <thead className="sticky top-0 z-10 bg-gray-50 text-xs text-gray-500 shadow-sm">
-              <tr><th className="p-3">Nama</th><th className="p-3">NIS/NIP</th><th className="p-3">Kelas/Rombel</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Aksi</th></tr>
+              <tr><th className="p-3">Nama</th><th className="p-3">NIS/NIP</th><th className="p-3">Kelas/Rombel</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3"><span className="sr-only">Opsi akun</span></th></tr>
             </thead>
             <tbody>
             {visibleUsers.map((account) => (
@@ -518,23 +625,30 @@ export default function AccountsManager({
                 <td className="p-3">{account.kelasReferensi?.label || [...new Set(account.kelasGuruMapel.map((item) => item.kelas.kelasReferensi?.label || item.kelas.judul))].join(", ") || "—"}</td>
                 <td className="p-3">{roleOptions.find(([value]) => value === account.role)?.[1] || account.role}</td>
                 <td className="p-3">{account.status}</td>
-                <td className="p-3">
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => openEditAccount(account)} className="rounded border px-3 py-1 hover:bg-gray-50">
-                      Ubah
+                <td className="p-3 text-right">
+                  <div className="relative inline-block text-left">
+                    <button type="button" aria-label={`Opsi akun ${account.nama}`} aria-expanded={menuAccountId === account.id} onClick={() => setMenuAccountId(menuAccountId === account.id ? "" : account.id)} className="rounded-lg border px-2.5 py-1 text-lg leading-none hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-700">
+                      ⋮
                     </button>
-                    <button type="button" onClick={() => setStatus(account)} className="rounded border px-3 py-1 hover:bg-gray-50">
-                      {account.status === "AKTIF" ? "Nonaktifkan" : "Aktifkan"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={saving || account.id === currentUserId}
-                      title={account.id === currentUserId ? "Akun yang sedang digunakan tidak dapat dihapus" : undefined}
-                      onClick={() => deleteAccount(account)}
-                      className="rounded border border-red-200 px-3 py-1 text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Hapus
-                    </button>
+                    {menuAccountId === account.id && (
+                      <div className="absolute right-0 top-full z-30 mt-1 w-44 rounded-xl border bg-white p-1.5 shadow-xl dark:border-gray-600 dark:bg-gray-800">
+                        <button type="button" onClick={() => { setMenuAccountId(""); openEditAccount(account); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+                          Ubah
+                        </button>
+                        <button type="button" onClick={() => { setMenuAccountId(""); void setStatus(account); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+                          {account.status === "AKTIF" ? "Nonaktifkan" : "Aktifkan"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={saving || account.id === currentUserId}
+                          title={account.id === currentUserId ? "Akun yang sedang digunakan tidak dapat dihapus" : undefined}
+                          onClick={() => { setMenuAccountId(""); void deleteAccount(account); }}
+                          className="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-950/30"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </td>
               </tr>

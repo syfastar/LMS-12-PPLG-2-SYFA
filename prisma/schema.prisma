@@ -168,12 +168,12 @@ model KelasGuruMapel {
 
 model Pengumuman {
   id        String     @id @default(cuid())
-  kelasId   String
+  kelasId   String?
   authorId  String
   isi       String     @db.Text
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
-  kelas     Kelas      @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+  kelas     Kelas?     @relation(fields: [kelasId], references: [id], onDelete: SetNull)
   author    User       @relation("PengumumanPembuat", fields: [authorId], references: [id], onDelete: Restrict)
   lampiran  Lampiran[]
 
