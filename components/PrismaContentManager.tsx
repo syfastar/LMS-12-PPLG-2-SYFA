@@ -15,12 +15,20 @@ export default function PrismaContentManager({
   subjects,
   teacherAssignments,
   mapelRequired,
+  initialClassIds = [],
+  initialMapelId = "",
+  initialAssessmentType = "UJIAN",
+  onCreated,
 }: {
   resource: Resource;
   classes: Option[];
   subjects: Option[];
   teacherAssignments: Array<{ kelasId: string; mapelId: string }>;
   mapelRequired: boolean;
+  initialClassIds?: string[];
+  initialMapelId?: string;
+  initialAssessmentType?: "KUIS" | "UJIAN";
+  onCreated?: () => void;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -31,7 +39,9 @@ export default function PrismaContentManager({
   const [attachmentMode, setAttachmentMode] = useState<"LINK" | "FILE">("LINK");
   const [deadlineMode, setDeadlineMode] = useState<"NONE" | "DATE" | "DURATION">("NONE");
   const [deadlineDuration, setDeadlineDuration] = useState("");
-  const [selectedMapelId, setSelectedMapelId] = useState("");
+  const [selectedMapelId, setSelectedMapelId] = useState(initialMapelId);
+  const [selectedClassIds, setSelectedClassIds] = useState(initialClassIds);
+  const [assessmentType, setAssessmentType] = useState<"KUIS" | "UJIAN">(initialAssessmentType);
   const classSelectRef = useRef<HTMLSelectElement>(null);
   const availableClasses = teacherAssignments.length
     ? classes.filter((kelas) => teacherAssignments.some((assignment) =>
@@ -52,7 +62,7 @@ export default function PrismaContentManager({
     const deadlineDurationMinutes = deadlineMode === "DURATION" ? deadlineDuration : "";
     if (classSelect) {
       formData.delete("kelasIds");
-      Array.from(classSelect.selectedOptions, (option) => option.value).forEach((value) => formData.append("kelasIds", value));
+      selectedClassIds.forEach((value) => formData.append("kelasIds", value));
     }
     formData.set("publishedAt", publishedAt ? new Date(publishedAt).toISOString() : "");
     formData.set("deadlineAt", deadlineMode === "DATE" && deadlineAt ? new Date(deadlineAt).toISOString() : "");
@@ -75,8 +85,11 @@ export default function PrismaContentManager({
       setDeadlineMode("NONE");
       setDeadlineDuration("");
       setSelectedMapelId("");
+      setSelectedClassIds(initialClassIds);
+      setAssessmentType(initialAssessmentType);
       setMessage(`${resource === "materi" ? "Materi" : resource === "tugas" ? "Tugas" : "Asesmen"} berhasil dibuat.`);
       router.refresh();
+      onCreated?.();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Konten gagal dibuat.");
     } finally {
@@ -144,7 +157,7 @@ export default function PrismaContentManager({
 
   return (
     <>
-    <form onSubmit={submit} className="mb-6 grid gap-3 rounded-xl border bg-white p-5 md:grid-cols-2">
+    <form onSubmit={submit} className={`mb-6 grid gap-3 rounded-xl border bg-white p-5 md:grid-cols-2 ${onCreated ? "mb-0 border-0 p-0 shadow-none" : ""}`}>
       <h2 className="font-semibold md:col-span-2">Buat {resource === "materi" ? "Materi" : resource === "tugas" ? "Tugas" : "Asesmen"}</h2>
       <label className="text-sm">Judul
         <input name="judul" required maxLength={255} className="mt-1 w-full rounded-lg border p-2" />
@@ -156,9 +169,10 @@ export default function PrismaContentManager({
           required={mapelRequired}
           onChange={(event) => {
             setSelectedMapelId(event.target.value);
-            if (classSelectRef.current) {
-              Array.from(classSelectRef.current.options).forEach((option) => { option.selected = false; });
-            }
+            const allowed = teacherAssignments
+              .filter((assignment) => assignment.mapelId === event.target.value)
+              .map((assignment) => assignment.kelasId);
+            setSelectedClassIds((current) => current.filter((id) => allowed.includes(id)));
           }}
           className="mt-1 w-full rounded-lg border p-2"
         >
@@ -200,7 +214,7 @@ export default function PrismaContentManager({
       </>}
       {resource === "asesmen" && <>
         <label className="text-sm">Tipe
-          <select name="tipe" required className="mt-1 w-full rounded-lg border p-2"><option value="UJIAN">Ujian</option><option value="KUIS">Kuis</option></select>
+          <select name="tipe" required value={assessmentType} onChange={(event) => setAssessmentType(event.target.value as "KUIS" | "UJIAN")} className="mt-1 w-full rounded-lg border p-2"><option value="UJIAN">Ujian</option><option value="KUIS">Kuis</option></select>
         </label>
         <label className="text-sm">Durasi (menit, opsional)
           <input name="durasiMenit" type="number" min={1} max={600} className="mt-1 w-full rounded-lg border p-2" />
@@ -231,7 +245,7 @@ export default function PrismaContentManager({
         </div>
       </>}
       <label className="text-sm md:col-span-2">Target kelas (opsional)
-        <select ref={classSelectRef} name="kelasIds" multiple size={Math.min(Math.max(availableClasses.length, 2), 6)} className="mt-1 w-full rounded-lg border p-2">
+        <select ref={classSelectRef} name="kelasIds" multiple value={selectedClassIds.filter((id) => availableClasses.some((kelas) => kelas.id === id))} onChange={(event) => setSelectedClassIds(Array.from(event.target.selectedOptions, (option) => option.value))} size={Math.min(Math.max(availableClasses.length, 2), 6)} className="mt-1 w-full rounded-lg border p-2">
           {availableClasses.map((kelas) => <option key={kelas.id} value={kelas.id}>{kelas.label}</option>)}
         </select>
         {teacherAssignments.length > 0 && !availableClasses.length && (
@@ -249,7 +263,7 @@ export default function PrismaContentManager({
         </button>
       </div>
     </form>
-    {resource === "asesmen" && (
+    {resource === "asesmen" && !onCreated && (
       <section className="mb-6 space-y-4 rounded-xl border bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

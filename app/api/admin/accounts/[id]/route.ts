@@ -10,7 +10,6 @@ export const dynamic = "force-dynamic";
 
 const roles = new Set<string>(Object.values(Role));
 const statuses = new Set<string>(Object.values(StatusAkun));
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const actor = await getApiUser();
@@ -29,8 +28,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const status = typeof data.status === "string" ? data.status : undefined;
   const profileProvided = ["nama", "nis", "nip", "jenisKelamin", "kelasReferensiId", "teacherAssignments", "password"]
     .some((key) => Object.prototype.hasOwnProperty.call(data, key));
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(data, key);
   const nama = typeof data.nama === "string" ? data.nama.trim() : "";
-  const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   const nis = typeof data.nis === "string" ? data.nis.trim() : "";
   const nip = typeof data.nip === "string" ? data.nip.trim() : "";
   const jenisKelamin = typeof data.jenisKelamin === "string" ? data.jenisKelamin : undefined;
@@ -43,7 +42,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (actor.role === "admin" && role) {
     return NextResponse.json({ error: "Admin tidak dapat mengubah role akun." }, { status: 403 });
   }
-  if (profileProvided && (!nama || nama.length > 150)) {
+  if (has("nama") && (!nama || nama.length > 150)) {
     return NextResponse.json({ error: "Nama tidak valid." }, { status: 400 });
   }
   if (parsedAssignments.error) {
@@ -61,7 +60,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const result = await prisma.$transaction(async (tx) => {
       const target = await tx.user.findUnique({
         where: { id },
-        select: { id: true, role: true, status: true, kelasReferensiId: true },
+        select: { id: true, role: true, status: true, kelasReferensiId: true, nis: true, nip: true },
       });
       if (!target) return null;
       if (!canManageAccountRole(actor.role, target.role)) {
@@ -86,7 +85,6 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         role?: Role;
         status?: StatusAkun;
         nama?: string;
-        email?: string;
         nis?: string | null;
         nip?: string | null;
         jenisKelamin?: string;
@@ -102,14 +100,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         if (nextRole !== Role.GURU && parsedAssignments.assignments?.length) {
           throw new Error("INVALID_TEACHER_ASSIGNMENTS");
         }
-        if (nextRole === Role.SISWA) {
-          if (!nis || nis.length > 30 || !kelasReferensiId) throw new Error("INVALID_STUDENT_PROFILE");
+        const roleChanged = nextRole !== target.role;
+        if (nextRole === Role.SISWA && (roleChanged || has("nis") || has("kelasReferensiId"))) {
+          const nextNis = has("nis") ? nis : target.nis || "";
+          const nextReferenceId = has("kelasReferensiId") ? kelasReferensiId : target.kelasReferensiId || "";
+          if (!nextNis || nextNis.length > 30 || !nextReferenceId) throw new Error("INVALID_STUDENT_PROFILE");
           const reference = await tx.kelasReferensi.findUnique({
-            where: { id: kelasReferensiId },
+            where: { id: nextReferenceId },
             select: { id: true, kelas: { select: { id: true } } },
           });
           if (!reference) throw new Error("CLASS_REFERENCE_NOT_FOUND");
-          updateData.nis = nis;
+          updateData.nis = nextNis;
           updateData.nip = null;
           updateData.kelasReferensiId = reference.id;
           if (target.kelasReferensiId && target.kelasReferensiId !== reference.id) {
@@ -123,17 +124,18 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
               skipDuplicates: true,
             });
           }
-        } else if (nextRole === Role.GURU) {
-          if (!nip || nip.length > 30) throw new Error("INVALID_TEACHER_PROFILE");
+        } else if (nextRole === Role.GURU && (roleChanged || has("nip"))) {
+          const nextNip = has("nip") ? nip : target.nip || "";
+          if (!nextNip || nextNip.length > 30) throw new Error("INVALID_TEACHER_PROFILE");
           updateData.nis = null;
-          updateData.nip = nip;
+          updateData.nip = nextNip;
           updateData.kelasReferensiId = null;
-        } else {
+        } else if (roleChanged && nextRole !== Role.GURU && nextRole !== Role.SISWA) {
           updateData.nis = null;
           updateData.nip = null;
           updateData.kelasReferensiId = null;
         }
-        updateData.nama = nama;
+        if (has("nama")) updateData.nama = nama;
         if (jenisKelamin) updateData.jenisKelamin = jenisKelamin;
         if (nextRole === Role.GURU && parsedAssignments.assignments) {
           const assignments = parsedAssignments.assignments;

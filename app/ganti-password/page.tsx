@@ -16,7 +16,6 @@ export default function ChangePasswordPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        currentPassword: form.get("currentPassword"),
         newPassword: form.get("newPassword"),
         confirmation: form.get("confirmation"),
       }),
@@ -37,13 +36,13 @@ export default function ChangePasswordPage() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-brand">Keamanan akun</p>
           <h1 className="mt-1 text-xl font-semibold">Buat password baru</h1>
-          <p className="mt-1 text-sm text-gray-500">Password saat ini bersifat sementara. Buat password baru untuk melanjutkan.</p>
+          <p className="mt-1 text-sm text-gray-500">Buat password baru untuk melanjutkan. Password harus minimal 12 karakter.</p>
         </div>
-        {["currentPassword", "newPassword", "confirmation"].map((name) => (
+        {["newPassword", "confirmation"].map((name) => (
           <label key={name} className="block text-sm">
-            {name === "currentPassword" ? "Password sementara" : name === "newPassword" ? "Password baru" : "Ulangi password baru"}
+            {name === "newPassword" ? "Password baru" : "Ulangi password baru"}
             <span className="mt-1 flex rounded-lg border">
-              <input name={name} type={show ? "text" : "password"} required minLength={12} maxLength={200} autoComplete={name === "currentPassword" ? "current-password" : "new-password"} className="min-w-0 flex-1 rounded-l-lg px-3 py-2.5 outline-none" />
+              <input name={name} type={show ? "text" : "password"} required minLength={12} maxLength={200} autoComplete="new-password" className="min-w-0 flex-1 rounded-l-lg px-3 py-2.5 outline-none" />
               <button type="button" onClick={() => setShow((visible) => !visible)} className="px-3 text-xs text-gray-500">{show ? "Sembunyikan" : "Tampilkan"}</button>
             </span>
           </label>

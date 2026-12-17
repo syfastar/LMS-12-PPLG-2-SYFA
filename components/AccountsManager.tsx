@@ -470,7 +470,7 @@ export default function AccountsManager({
         )}
       </section>
 
-      <div className="overflow-x-auto rounded-xl border bg-white">
+      <div className="rounded-xl border bg-white">
         <div className="space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -505,11 +505,12 @@ export default function AccountsManager({
             ))}
           </div>
         </div>
-        <table className="w-full min-w-[850px] text-left text-sm">
-          <thead className="bg-gray-50 text-xs text-gray-500">
-            <tr><th className="p-3">Nama</th><th className="p-3">NIS/NIP</th><th className="p-3">Kelas/Rombel</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Aksi</th></tr>
-          </thead>
-          <tbody>
+        <div className="max-h-[60vh] overflow-auto">
+          <table className="w-full min-w-[850px] text-left text-sm">
+            <thead className="sticky top-0 z-10 bg-gray-50 text-xs text-gray-500 shadow-sm">
+              <tr><th className="p-3">Nama</th><th className="p-3">NIS/NIP</th><th className="p-3">Kelas/Rombel</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Aksi</th></tr>
+            </thead>
+            <tbody>
             {visibleUsers.map((account) => (
               <tr key={account.id} className="border-t">
                 <td className="p-3">{account.nama}</td>
@@ -538,9 +539,10 @@ export default function AccountsManager({
                 </td>
               </tr>
             ))}
-            {visibleUsers.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-gray-500">{users.length ? "Tidak ada akun pada filter ini." : "Belum ada akun."}</td></tr>}
-          </tbody>
-        </table>
+              {visibleUsers.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-gray-500">{users.length ? "Tidak ada akun pada filter ini." : "Belum ada akun."}</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

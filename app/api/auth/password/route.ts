@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getApiUser } from "@/lib/session";
-import { hashPassword, verifyPassword } from "@/lib/password";
+import { hashPassword } from "@/lib/password";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,6 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Data tidak valid." }, { status: 400 });
   const data = body as Record<string, unknown>;
-  const currentPassword = typeof data.currentPassword === "string" ? data.currentPassword : "";
   const newPassword = typeof data.newPassword === "string" ? data.newPassword : "";
   const confirmation = typeof data.confirmation === "string" ? data.confirmation : "";
   if (newPassword.length < 12 || newPassword.length > 200) {
@@ -24,11 +23,11 @@ export async function POST(request: Request) {
   }
   const account = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { password: true, role: true },
+    select: { role: true, passwordSementara: true },
   });
   if (!account) return NextResponse.json({ error: "Akun tidak ditemukan." }, { status: 404 });
-  if (!verifyPassword(currentPassword, account.password)) {
-    return NextResponse.json({ error: "Password lama tidak sesuai." }, { status: 400 });
+  if (!account.passwordSementara) {
+    return NextResponse.json({ error: "Akun ini tidak sedang menggunakan password sementara. Hubungi Admin untuk meminta reset." }, { status: 409 });
   }
   await prisma.user.update({
     where: { id: user.id },

@@ -40,6 +40,7 @@ export default async function PrismaClassesPage({
     return <PrismaClassManager basePath={basePath} initialClasses={classes.map((item) => ({
       id: item.id,
       judul: item.judul,
+      deskripsi: item.deskripsi,
       jenjang: item.kelasReferensi?.jenjang || null,
       jurusan: item.kelasReferensi?.jurusan?.nama || null,
       rombel: item.kelasReferensi?.rombel || null,

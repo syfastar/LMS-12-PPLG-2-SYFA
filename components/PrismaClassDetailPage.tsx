@@ -25,8 +25,8 @@ export default async function PrismaClassDetailPage({ classId }: { classId: stri
   }
 
   const canManageClass = user.role === "admin" || user.role === "super_admin";
-  const canManageContent = user.role === "super_admin" || user.role === "guru";
-  const canViewActivities = canManageClass || canManageContent ||
+  const canManageContent = user.role === "guru";
+  const canViewActivities = canManageContent ||
     user.role === "kepsek" || user.role === "kurikulum" || user.role === "siswa";
   const studentFilter = user.role === "siswa"
     ? { role: Role.SISWA, status: StatusAkun.AKTIF }
@@ -182,6 +182,27 @@ export default async function PrismaClassDetailPage({ classId }: { classId: stri
         prisma.mapel.findMany({ select: { id: true, nama: true }, orderBy: { nama: "asc" } }),
       ])
     : [[], []];
+  const teacherAssignments = canManageContent
+    ? await prisma.kelasGuruMapel.findMany({
+        where: { guruId: user.id },
+        select: {
+          kelasId: true,
+          mapelId: true,
+          kelas: { select: { judul: true } },
+          mapel: { select: { nama: true } },
+        },
+        orderBy: [{ kelas: { judul: "asc" } }, { mapel: { nama: "asc" } }],
+      })
+    : [];
+  const contentClasses = teacherAssignments.map((item) => ({
+    id: item.kelasId,
+    label: item.kelas.judul,
+  })).filter((item, index, values) => values.findIndex((candidate) => candidate.id === item.id) === index);
+  const contentSubjects = teacherAssignments.map((item) => ({
+    id: item.mapelId,
+    label: item.mapel.nama,
+  })).filter((item, index, values) => values.findIndex((candidate) => candidate.id === item.id) === index);
+  const contentAssignments = teacherAssignments.map(({ kelasId, mapelId }) => ({ kelasId, mapelId }));
 
   return (
     <main className="space-y-6 p-4 sm:p-6 md:p-8">
@@ -211,7 +232,9 @@ export default async function PrismaClassDetailPage({ classId }: { classId: stri
         assignments={assignments}
         teachers={teachers}
         subjects={subjects}
-        basePath={basePath}
+        contentClasses={contentClasses}
+        contentSubjects={contentSubjects}
+        contentAssignments={contentAssignments}
         canManageClass={canManageClass}
         canManageContent={canManageContent}
         unlinkedStudents={unlinkedStudents}

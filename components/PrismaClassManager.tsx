@@ -7,6 +7,7 @@ import { downloadCsv } from "@/components/csvDownload";
 type SchoolClass = {
   id: string;
   judul: string;
+  deskripsi: string | null;
   jenjang: string | null;
   jurusan: string | null;
   rombel: string | null;
@@ -43,6 +44,7 @@ export default function PrismaClassManager({
   const [rombelFilter, setRombelFilter] = useState("");
   const [editingId, setEditingId] = useState("");
   const [editingTitle, setEditingTitle] = useState("");
+  const [menuId, setMenuId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -75,6 +77,7 @@ export default function PrismaClassManager({
     setClasses(result.classes.map((item: {
       id: string;
       judul: string;
+      deskripsi: string | null;
       kelasReferensi: {
         label: string;
         jenjang: string;
@@ -93,6 +96,7 @@ export default function PrismaClassManager({
     }) => ({
       id: item.id,
       judul: item.judul,
+      deskripsi: item.deskripsi,
       jenjang: item.kelasReferensi?.jenjang || null,
       jurusan: item.kelasReferensi?.jurusan?.nama || null,
       rombel: item.kelasReferensi?.rombel || null,
@@ -251,50 +255,46 @@ export default function PrismaClassManager({
             {classes.length ? "Kelas tidak ditemukan." : "Belum ada kelas pembelajaran. Buat rombel, lalu buat kelas dari halaman ini."}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-700 dark:text-gray-300">
-                <tr>
-                  <th className="px-4 py-3">Nama Kelas</th>
-                  <th className="px-4 py-3">Jenjang / Jurusan</th>
-                  <th className="px-4 py-3">Tingkat / Rombel</th>
-                  <th className="px-4 py-3">Siswa</th>
-                  <th className="px-4 py-3">Guru / Mapel</th>
-                  <th className="px-4 py-3">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleClasses.map((item) => (
-                  <tr key={item.id} className="border-t border-gray-100 dark:border-gray-700">
-                    <td className="px-4 py-3 font-medium">
-                      {editingId === item.id ? (
-                        <form onSubmit={(event) => renameClass(event, item.id)} className="flex min-w-56 gap-2">
-                          <input value={editingTitle} onChange={(event) => setEditingTitle(event.target.value)} required maxLength={150} aria-label="Nama kelas baru" className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-600 dark:bg-gray-900" />
-                          <button disabled={busy} className="text-brand hover:underline disabled:opacity-50">Simpan</button>
+          <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
+            {visibleClasses.map((item) => (
+              <article key={item.id} className="relative flex min-h-40 flex-col overflow-visible rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                <div className="flex items-start justify-between gap-3 p-4">
+                  <div className="min-w-0 flex-1">
+                    {editingId === item.id ? (
+                      <form onSubmit={(event) => renameClass(event, item.id)} className="space-y-2">
+                        <input value={editingTitle} onChange={(event) => setEditingTitle(event.target.value)} required maxLength={150} aria-label="Nama kelas baru" className="w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-600 dark:bg-gray-900" />
+                        <div className="flex gap-3 text-sm">
+                          <button disabled={busy} className="font-medium text-brand hover:underline disabled:opacity-50">Simpan</button>
                           <button type="button" onClick={() => setEditingId("")} className="text-gray-500 hover:underline dark:text-gray-400">Batal</button>
-                        </form>
-                      ) : <Link href={`${basePath}/kelas/${item.id}`} className="text-brand hover:underline">{item.judul}</Link>}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="block">{item.jenjang || "—"}</span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400">{item.jurusan || "Tanpa jurusan"}</span>
-                    </td>
-                    <td className="px-4 py-3">{item.tingkat ?? "—"} / {item.rombel || "—"}</td>
-                    <td className="px-4 py-3">{item.students}</td>
-                    <td className="px-4 py-3">{item.assignments}</td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      {editingId !== item.id && (
-                        <div className="flex gap-3">
-                          <Link href={`${basePath}/kelas/${item.id}`} className="font-medium text-brand hover:underline">Detail</Link>
-                          <button type="button" onClick={() => { setEditingId(item.id); setEditingTitle(item.judul); }} className="font-medium text-brand hover:underline">Ubah</button>
-                          <button type="button" disabled={busy || item.usageCount > 0} title={item.usageCount > 0 ? "Kelas masih memiliki relasi" : undefined} onClick={() => deleteClass(item)} className="font-medium text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40">Hapus</button>
                         </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      </form>
+                    ) : (
+                      <Link href={`${basePath}/kelas/${item.id}`} className="font-semibold text-gray-900 hover:text-brand dark:text-gray-100">{item.judul}</Link>
+                    )}
+                    <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                      {item.jenjang || "Jenjang belum diatur"}{item.jurusan ? ` · ${item.jurusan}` : ""}
+                    </p>
+                    {(item.tingkat || item.rombel) && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Tingkat {item.tingkat ?? "—"} · Rombel {item.rombel || "—"}</p>}
+                  </div>
+                  <div className="relative">
+                    <button type="button" onClick={() => setMenuId(menuId === item.id ? "" : item.id)} aria-label={`Opsi kelas ${item.judul}`} className="rounded-lg border px-2.5 py-1 text-lg leading-none dark:border-gray-600">⋮</button>
+                    {menuId === item.id && (
+                      <div className="absolute right-0 top-10 z-20 w-40 rounded-xl border bg-white p-1.5 shadow-xl dark:border-gray-600 dark:bg-gray-800">
+                        <Link href={`${basePath}/kelas/${item.id}`} onClick={() => setMenuId("")} className="block rounded-lg px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">Lihat kelas</Link>
+                        <button type="button" onClick={() => { setEditingId(item.id); setEditingTitle(item.judul); setMenuId(""); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-700">Ubah nama</button>
+                        <button type="button" disabled={busy || item.usageCount > 0} title={item.usageCount > 0 ? "Kelas masih memiliki relasi" : undefined} onClick={() => { setMenuId(""); void deleteClass(item); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950/30">Hapus</button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <p className="px-4 pb-4 text-sm italic text-gray-500 dark:text-gray-400">{item.deskripsi || "Belum ada deskripsi."}</p>
+                <div className="mt-auto flex flex-wrap gap-2 border-t border-gray-100 px-4 py-3 text-xs dark:border-gray-700">
+                  <span className="rounded-full bg-brand-light px-2.5 py-1 text-brand-dark">{item.students} siswa</span>
+                  <span className="rounded-full bg-gray-100 px-2.5 py-1 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{item.assignments} guru/mapel</span>
+                  <Link href={`${basePath}/kelas/${item.id}`} className="ml-auto self-center font-medium text-brand hover:underline">Lihat kelas →</Link>
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </section>

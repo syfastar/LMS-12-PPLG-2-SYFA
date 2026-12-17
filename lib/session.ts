@@ -47,6 +47,7 @@ export async function loadUser(role: SessionRole, id: number | string) {
         nama: true,
         role: true,
         status: true,
+        passwordSementara: true,
         nis: true,
         nip: true,
         kelasReferensi: { select: { label: true, jurusan: { select: { nama: true } } } },
@@ -59,6 +60,7 @@ export async function loadUser(role: SessionRole, id: number | string) {
       nama: user.nama,
       email: user.email,
       role,
+      passwordSementara: user.passwordSementara,
       ...(role === "siswa"
         ? {
             nis: user.nis,
@@ -103,12 +105,14 @@ export async function requireSiswa() {
   const user = await getSessionUser();
   if (!user) redirect("/login");
   if (user.role !== "siswa") redirect(homePathFor(user));
+  if (user.passwordSementara) redirect("/ganti-password");
   return user;
 }
 
 export async function requireStaff(roles: readonly StaffRole[] = []) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
+  if (user.passwordSementara) redirect("/ganti-password");
   if (user.role === "siswa") redirect("/siswa/dashboard");
   if (roles.length > 0 && !roles.includes(user.role)) redirect(homePathFor(user));
   return user;

@@ -23,11 +23,12 @@ export async function GET(request, context) {
     const url = `/api/berkas/${file.id}`;
     let allowed = file.uploaderId === user.id;
     if (!allowed && ["admin", "super_admin", "kepsek", "kurikulum"].includes(user.role)) {
-      const [material, task] = await Promise.all([
+      const [material, task, announcement] = await Promise.all([
         prisma.materi.findFirst({ where: { url }, select: { id: true } }),
         prisma.tugas.findFirst({ where: { lampiran: { some: { url } } }, select: { id: true } }),
+        prisma.pengumuman.findFirst({ where: { lampiran: { some: { url } } }, select: { id: true } }),
       ]);
-      allowed = Boolean(material || task);
+      allowed = Boolean(material || task || announcement);
     } else if (!allowed && user.role === "guru") {
       const assignments = await prisma.kelasGuruMapel.findMany({
         where: { guruId: user.id },
@@ -37,11 +38,12 @@ export async function GET(request, context) {
       const classAccess = {
         kelasTujuan: { some: { kelasId: { in: classIds } } },
       };
-      const [material, task] = await Promise.all([
+      const [material, task, announcement] = await Promise.all([
         prisma.materi.findFirst({ where: { url, OR: [{ guruId: user.id }, classAccess] }, select: { id: true } }),
         prisma.tugas.findFirst({ where: { lampiran: { some: { url } }, OR: [{ guruId: user.id }, classAccess] }, select: { id: true } }),
+        prisma.pengumuman.findFirst({ where: { lampiran: { some: { url } }, kelasId: { in: classIds } }, select: { id: true } }),
       ]);
-      allowed = Boolean(material || task);
+      allowed = Boolean(material || task || announcement);
     } else if (!allowed && user.role === "siswa") {
       const classIds = await getStudentClassIds(user.id);
       const access = {
@@ -50,14 +52,18 @@ export async function GET(request, context) {
           { siswaAccess: { some: { siswaId: user.id } } },
         ],
       };
-      const [material, task] = await Promise.all([
+      const [material, task, announcement] = await Promise.all([
         prisma.materi.findFirst({ where: { url, ...access }, select: { id: true } }),
         prisma.tugas.findFirst({
           where: { lampiran: { some: { url } }, publishedAt: { lte: new Date() }, ...access },
           select: { id: true },
         }),
+        prisma.pengumuman.findFirst({
+          where: { lampiran: { some: { url } }, kelasId: { in: classIds } },
+          select: { id: true },
+        }),
       ]);
-      allowed = Boolean(material || task);
+      allowed = Boolean(material || task || announcement);
     }
     if (!allowed) return NextResponse.json({ error: "Tidak diizinkan" }, { status: 404 });
 
