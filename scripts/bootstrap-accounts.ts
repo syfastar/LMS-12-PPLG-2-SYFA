@@ -43,7 +43,7 @@ async function resetAllAccounts() {
       if (plan.existing) {
         await tx.user.update({
           where: { id: plan.existing.id },
-          data: { password: hashPassword(plan.password), passwordSementara: true },
+          data: { password: hashPassword(plan.password), passwordSementara: false },
         });
       } else {
         await tx.user.create({
@@ -52,7 +52,7 @@ async function resetAllAccounts() {
             email: `${plan.account.username}@lumina.local`,
             password: hashPassword(plan.password),
             role: plan.account.role,
-            passwordSementara: true,
+            passwordSementara: false,
           },
         });
       }
@@ -63,7 +63,6 @@ async function resetAllAccounts() {
     console.log(`${plan.account.role}: ${plan.existing ? "password direset" : "akun dibuat"}`);
     console.log(`  Username: ${plan.account.username}`);
     console.log(`  Password: ${plan.password}`);
-    console.log("  Password baru bersifat sementara dan harus diganti setelah login.");
   }
 }
 
@@ -99,7 +98,7 @@ async function main() {
       if (existingAccounts.length === 1 && resetExisting) {
         await prisma.user.update({
           where: { id: existingAccounts[0].id },
-          data: { password: hashPassword(password), passwordSementara: true },
+          data: { password: hashPassword(password), passwordSementara: false },
         });
         console.log(`${account.role}: password berhasil direset.`);
       } else {
@@ -114,14 +113,13 @@ async function main() {
             email,
             password: hashPassword(password),
             role: account.role,
-            passwordSementara: resetExisting,
+            passwordSementara: false,
           },
         });
         console.log(`${account.role} berhasil dibuat`);
       }
       console.log(`  Username: ${account.username}`);
       console.log(`  Password: ${password}`);
-      if (resetExisting) console.log("  Password baru bersifat sementara dan harus diganti setelah login.");
     }
   } finally {
     await prisma.$disconnect();
