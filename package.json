@@ -17,6 +17,7 @@
     "db:studio": "tsx scripts/prisma-command.ts studio",
     "db:bootstrap-super-admin": "tsx scripts/bootstrap-super-admin.ts",
     "db:bootstrap-accounts": "tsx scripts/bootstrap-accounts.ts",
+    "db:reset-private-accounts": "tsx scripts/bootstrap-accounts.ts --reset-all",
     "db:setup": "node scripts/setup-db.js",
     "db:reset": "node scripts/setup-db.js --reset",
     "seed": "node scripts/setup-db.js"

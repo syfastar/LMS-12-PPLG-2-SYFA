@@ -52,6 +52,15 @@ Untuk menyiapkan akun Admin, Super Admin, Kepsek, dan Kurikulum yang belum ada, 
 Perintah ini melewati role yang sudah memiliki akun dan tidak mengubah password akun
 yang ada. Untuk bootstrap Super Admin satu per satu dengan email dan password pilihan,
 jalankan `npm run db:bootstrap-super-admin`.
+Jika password Admin terlupa, reset hanya akun Admin dengan
+`npm run db:bootstrap-accounts -- --admin-only --reset`. Password baru bersifat
+sementara dan harus diganti setelah login.
+Untuk membuat atau mereset keempat akun privat sekaligus, jalankan
+`npm run db:reset-private-accounts` di terminal. Perintah ini mengganti password
+akun Admin, Super Admin, Kepsek, dan Kurikulum yang sudah ada, membuat akun yang belum
+ada, dan menandai semua password sebagai sementara. Password baru ditampilkan satu
+kali di terminal; akun nonaktif atau role yang memiliki akun ganda membuat perintah
+berhenti tanpa mengubah password apa pun.
 
 ## 2. Deploy ke Vercel + TiDB Cloud
 
