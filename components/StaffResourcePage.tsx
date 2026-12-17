@@ -8,6 +8,7 @@ import prisma from "@/lib/prisma";
 import PrismaContentManager from "@/components/PrismaContentManager";
 import PrismaPerformancePage from "@/components/PrismaPerformancePage";
 import PrismaSubjectsManager from "@/components/PrismaSubjectsManager";
+import PrismaContentLibrary from "@/components/PrismaContentLibrary";
 
 export default async function StaffResourcePage({ resource }: { resource: string }) {
   const user = await requireStaff();
@@ -67,7 +68,15 @@ export default async function StaffResourcePage({ resource }: { resource: string
             mapelRequired={user.role === "guru"}
           />
         )}
-        <PrismaResourceTable data={data} />
+        {["materi", "tugas", "asesmen"].includes(resource) && (
+          <PrismaContentLibrary
+            resource={resource as "materi" | "tugas" | "asesmen"}
+            title={data.title}
+            rows={data.rows as Array<Record<string, string | number>>}
+            classes={options.classes}
+          />
+        )}
+        {!["materi", "tugas", "asesmen"].includes(resource) && <PrismaResourceTable data={data} />}
       </main>
     );
   }

@@ -17,7 +17,7 @@ async function authorize() {
   const user = await getApiUser();
   if (!user) return { response: NextResponse.json({ error: "Belum login." }, { status: 401 }) };
   if (!canManageLearningContent(user.role)) {
-    return { response: NextResponse.json({ error: "Akses hanya untuk Super Admin atau Guru." }, { status: 403 }) };
+    return { response: NextResponse.json({ error: "Materi, tugas, dan asesmen hanya dapat dikelola oleh Guru." }, { status: 403 }) };
   }
   if (typeof user.id !== "string") {
     return { response: NextResponse.json({ error: "Aksi ini memerlukan akun Lumina Prisma." }, { status: 409 }) };
@@ -89,6 +89,7 @@ export async function POST(request: Request, context: { params: Promise<{ resour
       deadlineAt: stringValue("deadlineAt"),
       tipe: stringValue("tipe"),
       durasiMenit: stringValue("durasiMenit"),
+      deadlineDurationMinutes: stringValue("deadlineDurationMinutes"),
       attachmentType: stringValue("attachmentType"),
       attachmentUrl: stringValue("attachmentUrl"),
     };
@@ -107,11 +108,21 @@ export async function POST(request: Request, context: { params: Promise<{ resour
     : [];
   const publishedAt = parseDate(data.publishedAt);
   const deadlineAt = parseDate(data.deadlineAt);
+  const deadlineDurationMinutes = text(data.deadlineDurationMinutes, 20);
+  const parsedDeadlineDuration = deadlineDurationMinutes === ""
+    ? null
+    : Number(deadlineDurationMinutes);
 
   if (!title) return NextResponse.json({ error: "Judul wajib diisi." }, { status: 400 });
-  if (!classIds.length) return NextResponse.json({ error: "Pilih minimal satu kelas tujuan." }, { status: 400 });
   if (publishedAt === undefined || deadlineAt === undefined) {
     return NextResponse.json({ error: "Waktu publikasi atau deadline tidak valid." }, { status: 400 });
+  }
+  if (parsedDeadlineDuration != null &&
+    (!Number.isInteger(parsedDeadlineDuration) || parsedDeadlineDuration < 1 || parsedDeadlineDuration > 10080)) {
+    return NextResponse.json({ error: "Durasi deadline harus antara 1 sampai 10080 menit." }, { status: 400 });
+  }
+  if (deadlineAt && parsedDeadlineDuration != null) {
+    return NextResponse.json({ error: "Pilih satu jenis deadline saja." }, { status: 400 });
   }
   if (publishedAt && deadlineAt && deadlineAt < publishedAt) {
     return NextResponse.json({ error: "Deadline harus setelah waktu publikasi." }, { status: 400 });
@@ -225,6 +236,7 @@ export async function POST(request: Request, context: { params: Promise<{ resour
           data: {
             guruId: auth.user.id, accessToken, judul: title,
             isi: description || null, mapelId, publishedAt: publishedAt || new Date(), deadlineAt,
+            deadlineDurationMinutes: parsedDeadlineDuration,
             ...(attachmentUrl ? {
               lampiran: { create: { tipe: attachmentType, url: attachmentUrl, judul: fileName } },
             } : {}),
@@ -251,6 +263,7 @@ export async function POST(request: Request, context: { params: Promise<{ resour
         status: StatusAsesmen.PROSES,
         publishedAt: publishedAt || new Date(),
         deadlineAt,
+        deadlineDurationMinutes: parsedDeadlineDuration,
         kelasTujuan: { create: targets },
       },
       select: { id: true, judul: true },

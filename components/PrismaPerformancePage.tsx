@@ -2,12 +2,13 @@ import { Role, StatusAkun } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import type { StaffRole } from "@/lib/session";
 
-type PerformanceUser = { id: string; role: StaffRole };
+type PerformanceUser = { id: string; role: StaffRole | "siswa" };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default async function PrismaPerformancePage({ user }: { user: PerformanceUser }) {
   const isTeacher = user.role === "guru";
+  const isStudent = user.role === "siswa";
   const assignments = isTeacher
     ? await prisma.kelasGuruMapel.findMany({
       where: { guruId: user.id },
@@ -43,8 +44,36 @@ export default async function PrismaPerformancePage({ user }: { user: Performanc
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const days = Array.from({ length: 14 }, (_, index) => new Date(today - (13 - index) * DAY_MS));
   const endDate = new Date(today + DAY_MS);
-  const contentWhere = isTeacher ? { guruId: user.id } : {};
-  const studentScope = isTeacher ? { id: { in: teacherStudentIds } } : { status: StatusAkun.AKTIF };
+  let contentWhere: Record<string, unknown> = {};
+  if (isTeacher) {
+    contentWhere = { guruId: user.id };
+  }
+  if (isStudent) {
+    contentWhere = { siswaAccess: { some: { siswaId: user.id } } };
+  }
+  let roleClassCount: Promise<number>;
+  if (isStudent) {
+    roleClassCount = prisma.kelasSiswa.count({ where: { siswaId: user.id } });
+  } else if (isTeacher) {
+    roleClassCount = Promise.resolve(classIds.length);
+  } else {
+    roleClassCount = prisma.kelas.count();
+  }
+  let roleSubjectCount: Promise<number>;
+  if (isStudent) {
+    roleSubjectCount = Promise.resolve(0);
+  } else if (isTeacher) {
+    roleSubjectCount = Promise.resolve(subjectIds.length);
+  } else {
+    roleSubjectCount = prisma.mapel.count();
+  }
+  let studentScope: Record<string, unknown> = { status: StatusAkun.AKTIF };
+  if (isStudent) {
+    studentScope = { id: user.id, status: StatusAkun.AKTIF };
+  }
+  if (isTeacher) {
+    studentScope = { id: { in: teacherStudentIds }, status: StatusAkun.AKTIF };
+  }
 
   const [
     activeStudents,
@@ -60,14 +89,18 @@ export default async function PrismaPerformancePage({ user }: { user: Performanc
     activityRecords,
   ] = await Promise.all([
     prisma.user.count({ where: { ...studentScope, role: Role.SISWA, status: StatusAkun.AKTIF } }),
-    isTeacher
+    isStudent
+      ? Promise.resolve(0)
+      : isTeacher
+        ? Promise.resolve(1)
+        : prisma.user.count({ where: { role: Role.GURU, status: StatusAkun.AKTIF } }),
+    isStudent
       ? Promise.resolve(1)
-      : prisma.user.count({ where: { role: Role.GURU, status: StatusAkun.AKTIF } }),
-    isTeacher
-      ? Promise.resolve(teacherStudentIds.length + 1)
-      : prisma.user.count({ where: { role: { in: [Role.SISWA, Role.GURU] }, status: StatusAkun.AKTIF } }),
-    isTeacher ? Promise.resolve(classIds.length) : prisma.kelas.count(),
-    isTeacher ? Promise.resolve(subjectIds.length) : prisma.mapel.count(),
+      : isTeacher
+        ? Promise.resolve(teacherStudentIds.length + 1)
+        : prisma.user.count({ where: { role: { in: [Role.SISWA, Role.GURU] }, status: StatusAkun.AKTIF } }),
+    roleClassCount,
+    roleSubjectCount,
     prisma.materi.count({ where: contentWhere }),
     prisma.tugas.count({ where: contentWhere }),
     prisma.asesmen.groupBy({
@@ -80,6 +113,7 @@ export default async function PrismaPerformancePage({ user }: { user: Performanc
         actor: { role: Role.SISWA },
         submittedAt: { not: null },
         nilaiAkhir: { not: null },
+        ...(isStudent ? { actorId: user.id } : {}),
         ...(isTeacher ? { asesmen: { guruId: user.id } } : {}),
       },
       select: { nilaiAkhir: true },
@@ -88,12 +122,14 @@ export default async function PrismaPerformancePage({ user }: { user: Performanc
       where: {
         actor: { role: Role.SISWA },
         submittedAt: { not: null },
+        ...(isStudent ? { actorId: user.id } : {}),
         ...(isTeacher ? { tugas: { guruId: user.id } } : {}),
       },
     }),
     prisma.loginAktivitas.findMany({
       where: {
         tanggal: { gte: days[0], lt: endDate },
+        ...(isStudent ? { userId: user.id } : {}),
         ...(isTeacher ? { userId: { in: teacherStudentIds } } : {}),
       },
       select: { tanggal: true, user: { select: { role: true } } },
@@ -151,7 +187,11 @@ export default async function PrismaPerformancePage({ user }: { user: Performanc
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">Analitik LMS</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Performa Akademik & Data</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-            {isTeacher ? "Ringkasan kelas dan konten yang kamu ajar." : "Ringkasan aktivitas belajar dan penggunaan sistem."}
+            {isStudent
+              ? "Ringkasan nilai, tugas, dan aktivitas belajar akunmu."
+              : isTeacher
+                ? "Ringkasan kelas dan konten yang kamu ajar."
+                : "Ringkasan aktivitas belajar dan penggunaan sistem."}
           </p>
         </div>
         <span className="w-fit rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">Aktivitas 14 hari terakhir</span>

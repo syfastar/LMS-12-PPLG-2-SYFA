@@ -29,6 +29,8 @@ export default function PrismaContentManager({
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState("");
   const [attachmentMode, setAttachmentMode] = useState<"LINK" | "FILE">("LINK");
+  const [deadlineMode, setDeadlineMode] = useState<"NONE" | "DATE" | "DURATION">("NONE");
+  const [deadlineDuration, setDeadlineDuration] = useState("");
   const [selectedMapelId, setSelectedMapelId] = useState("");
   const classSelectRef = useRef<HTMLSelectElement>(null);
   const availableClasses = teacherAssignments.length
@@ -47,12 +49,14 @@ export default function PrismaContentManager({
     const classSelect = form.elements.namedItem("kelasIds") as HTMLSelectElement | null;
     const publishedAt = String(formData.get("publishedAt") || "");
     const deadlineAt = String(formData.get("deadlineAt") || "");
+    const deadlineDurationMinutes = deadlineMode === "DURATION" ? deadlineDuration : "";
     if (classSelect) {
       formData.delete("kelasIds");
       Array.from(classSelect.selectedOptions, (option) => option.value).forEach((value) => formData.append("kelasIds", value));
     }
     formData.set("publishedAt", publishedAt ? new Date(publishedAt).toISOString() : "");
-    formData.set("deadlineAt", deadlineAt ? new Date(deadlineAt).toISOString() : "");
+    formData.set("deadlineAt", deadlineMode === "DATE" && deadlineAt ? new Date(deadlineAt).toISOString() : "");
+    formData.set("deadlineDurationMinutes", deadlineMode === "DURATION" ? deadlineDurationMinutes : "");
     if (resource === "materi" || resource === "tugas") {
       formData.set("attachmentType", attachmentMode);
       if (attachmentMode === "FILE") formData.delete("attachmentUrl");
@@ -68,6 +72,8 @@ export default function PrismaContentManager({
       if (!response.ok) throw new Error(result.error || "Konten gagal dibuat.");
       form.reset();
       setAttachmentMode("LINK");
+      setDeadlineMode("NONE");
+      setDeadlineDuration("");
       setSelectedMapelId("");
       setMessage(`${resource === "materi" ? "Materi" : resource === "tugas" ? "Tugas" : "Asesmen"} berhasil dibuat.`);
       router.refresh();
@@ -204,12 +210,28 @@ export default function PrismaContentManager({
         <label className="text-sm">Waktu publikasi (kosong = terbit sekarang)
           <input name="publishedAt" type="datetime-local" className="mt-1 w-full rounded-lg border p-2" />
         </label>
-        <label className="text-sm">Deadline (opsional)
-          <input name="deadlineAt" type="datetime-local" className="mt-1 w-full rounded-lg border p-2" />
-        </label>
+        <div className="grid gap-2 text-sm sm:grid-cols-2">
+          <label>Jenis deadline
+            <select value={deadlineMode} onChange={(event) => setDeadlineMode(event.target.value as "NONE" | "DATE" | "DURATION")} className="mt-1 w-full rounded-lg border p-2">
+              <option value="NONE">Tidak ada deadline</option>
+              <option value="DATE">Tanggal & waktu</option>
+              <option value="DURATION">Durasi setelah dibuka</option>
+            </select>
+          </label>
+          {deadlineMode === "DATE" && (
+            <label>Deadline
+              <input name="deadlineAt" type="datetime-local" className="mt-1 w-full rounded-lg border p-2" />
+            </label>
+          )}
+          {deadlineMode === "DURATION" && (
+            <label>Durasi (menit)
+              <input value={deadlineDuration} onChange={(event) => setDeadlineDuration(event.target.value)} type="number" min={1} max={10080} required className="mt-1 w-full rounded-lg border p-2" />
+            </label>
+          )}
+        </div>
       </>}
-      <label className="text-sm md:col-span-2">Target kelas (pilih satu atau lebih)
-        <select ref={classSelectRef} name="kelasIds" required multiple size={Math.min(Math.max(availableClasses.length, 2), 6)} className="mt-1 w-full rounded-lg border p-2">
+      <label className="text-sm md:col-span-2">Target kelas (opsional)
+        <select ref={classSelectRef} name="kelasIds" multiple size={Math.min(Math.max(availableClasses.length, 2), 6)} className="mt-1 w-full rounded-lg border p-2">
           {availableClasses.map((kelas) => <option key={kelas.id} value={kelas.id}>{kelas.label}</option>)}
         </select>
         {teacherAssignments.length > 0 && !availableClasses.length && (

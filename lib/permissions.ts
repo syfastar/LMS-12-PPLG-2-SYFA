@@ -1,9 +1,9 @@
-const adminManagedRoles = new Set(["SISWA", "GURU"]);
+const accountManagedRoles = new Set(["SISWA", "GURU"]);
 
 export function canManageAccountRole(actorRole: string, targetRole: string) {
   const actor = actorRole.toUpperCase();
   const target = targetRole.toUpperCase();
-  return actor === "SUPER_ADMIN" || (actor === "ADMIN" && adminManagedRoles.has(target));
+  return (actor === "SUPER_ADMIN" || actor === "ADMIN") && accountManagedRoles.has(target);
 }
 
 export function canManageSchoolStructure(actorRole: string) {
@@ -11,5 +11,5 @@ export function canManageSchoolStructure(actorRole: string) {
 }
 
 export function canManageLearningContent(actorRole: string) {
-  return actorRole === "super_admin" || actorRole === "guru";
+  return actorRole === "guru";
 }

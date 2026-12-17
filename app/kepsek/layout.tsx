@@ -5,7 +5,6 @@ const items = [
   { href: "/kepsek/dashboard", label: "Dashboard" },
   { href: "/kepsek/kelas", label: "Kelas" },
   { href: "/kepsek/mapel", label: "Mata Pelajaran" },
-  { href: "/kepsek/asesmen", label: "Asesmen" },
   { href: "/kepsek/performa", label: "Performa Akademik" },
 ];
 

@@ -3,10 +3,10 @@ import prisma from "@/lib/prisma";
 import type { StaffRole } from "@/lib/session";
 
 export const modernResourcePermissions: Record<StaffRole, string[]> = {
-  super_admin: ["kelas", "jurusan", "akun", "mapel", "performa", "materi", "tugas", "asesmen"],
+  super_admin: ["kelas", "jurusan", "akun", "mapel", "performa"],
   admin: ["kelas", "akun", "mapel", "performa"],
-  kepsek: ["kelas", "akun", "mapel", "asesmen", "performa"],
-  kurikulum: ["kelas", "akun", "mapel", "asesmen", "performa"],
+  kepsek: ["kelas", "akun", "mapel", "performa"],
+  kurikulum: ["kelas", "akun", "mapel", "performa"],
   guru: ["kelas", "materi", "tugas", "asesmen", "performa"],
 };
 
@@ -87,6 +87,7 @@ export async function getPrismaResourcePage(resource: string, user: { id: string
         orderBy: { createdAt: "desc" },
       });
       return { title: "Materi", rows: rows.map((row) => ({
+        ID: row.id,
         Judul: row.judul,
         Guru: row.guru.nama,
         Mapel: row.mapel?.nama || "—",
@@ -106,6 +107,7 @@ export async function getPrismaResourcePage(resource: string, user: { id: string
         orderBy: { createdAt: "desc" },
       });
       return { title: "Tugas", rows: rows.map((row) => ({
+        ID: row.id,
         Judul: row.judul,
         Guru: row.guru.nama,
         Mapel: row.mapel?.nama || "—",
@@ -127,6 +129,7 @@ export async function getPrismaResourcePage(resource: string, user: { id: string
         orderBy: { createdAt: "desc" },
       });
       return { title: "Asesmen, Ujian & Kuis", rows: rows.map((row) => ({
+        ID: row.id,
         Judul: row.judul,
         Tipe: row.tipe,
         Guru: row.guru.nama,

@@ -16,9 +16,11 @@ test("Admin tidak mendapat akses ke hasil asesmen legacy", () => {
   assert.equal(RESOURCES.hasil.roles.includes("admin"), false);
 });
 
-test("Super Admin dapat mengelola seluruh role akun", () => {
-  for (const role of ["ADMIN", "SUPER_ADMIN", "KEPSEK", "KURIKULUM", "GURU", "SISWA"]) {
-    assert.equal(canManageAccountRole("super_admin", role), true);
+test("Super Admin hanya mengelola akun Siswa dan Guru", () => {
+  assert.equal(canManageAccountRole("super_admin", "GURU"), true);
+  assert.equal(canManageAccountRole("super_admin", "SISWA"), true);
+  for (const role of ["ADMIN", "SUPER_ADMIN", "KEPSEK", "KURIKULUM"]) {
+    assert.equal(canManageAccountRole("super_admin", role), false);
   }
 });
 
@@ -37,9 +39,9 @@ test("Kepsek dan Kurikulum tidak mendapat hak mutasi operasional", () => {
   assert.equal(canManageSchoolStructure("super_admin"), true);
 });
 
-test("Pengelolaan materi/tugas/asesmen hanya untuk Super Admin dan Guru", () => {
+test("Pengelolaan materi/tugas/asesmen hanya untuk Guru", () => {
   assert.equal(canManageLearningContent("admin"), false);
-  assert.equal(canManageLearningContent("super_admin"), true);
+  assert.equal(canManageLearningContent("super_admin"), false);
   assert.equal(canManageLearningContent("guru"), true);
   assert.equal(canManageLearningContent("kepsek"), false);
   assert.equal(canManageLearningContent("kurikulum"), false);

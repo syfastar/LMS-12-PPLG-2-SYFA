@@ -3,14 +3,11 @@ import StaffPortalShell from "@/components/StaffPortalShell";
 
 const items = [
   { href: "/super-admin/dashboard", label: "Dashboard" },
-  { href: "/super-admin/accounts", label: "Kelola Semua Akun" },
+  { href: "/super-admin/accounts", label: "Kelola Akun Siswa & Guru" },
   { href: "/super-admin/kelas", label: "Kelas" },
   { href: "/super-admin/rombel", label: "Kelas & Rombel" },
   { href: "/super-admin/mapel", label: "Mata Pelajaran" },
   { href: "/super-admin/performa", label: "Performa Akademik" },
-  { href: "/super-admin/materi", label: "Materi" },
-  { href: "/super-admin/tugas", label: "Tugas" },
-  { href: "/super-admin/asesmen", label: "Asesmen" },
 ];
 
 export const dynamic = "force-dynamic";

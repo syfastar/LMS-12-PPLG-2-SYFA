@@ -12,6 +12,7 @@ const MENU = [
   { href: "/siswa/materi", label: "Materi Pelajaran", icon: "📘" },
   { href: "/siswa/tugas", label: "Tugas Saya", icon: "📋" },
   { href: "/siswa/ujian", label: "Ujian & Kuis", icon: "📝" },
+  { href: "/siswa/performa", label: "Performa Akademik", icon: "📊" },
 ];
 
 export default function Sidebar({ siswa, children }: { siswa: { nama?: string; nis?: string } | null; children: React.ReactNode }) {

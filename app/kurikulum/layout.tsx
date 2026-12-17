@@ -5,7 +5,6 @@ const items = [
   { href: "/kurikulum/dashboard", label: "Dashboard" },
   { href: "/kurikulum/kelas", label: "Kelas" },
   { href: "/kurikulum/mapel", label: "Mata Pelajaran" },
-  { href: "/kurikulum/asesmen", label: "Asesmen" },
   { href: "/kurikulum/performa", label: "Performa Akademik" },
 ];
 

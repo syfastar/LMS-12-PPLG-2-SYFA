@@ -84,7 +84,9 @@ export async function getPrismaStudentTasks(userId: string) {
     judul: row.judul,
     mataPelajaran: row.mapel?.nama || "—",
     deskripsi: row.isi || "",
-    deadline: row.deadlineAt?.toISOString() || null,
+    deadline: (row.deadlineAt || (row.publishedAt && row.deadlineDurationMinutes
+      ? new Date(row.publishedAt.getTime() + row.deadlineDurationMinutes * 60_000)
+      : null))?.toISOString() || null,
     status: row.submission[0]?.status || "Belum Dikumpulkan",
     nilai: row.submission[0]?.nilai ?? null,
     fileUrl: row.lampiran[0]?.url || null,
@@ -106,7 +108,7 @@ export async function submitPrismaTask(userId: string, taskId: string, answer: u
         { siswaAccess: { some: { siswaId: userId } } },
       ],
     },
-    select: { id: true, deadlineAt: true },
+    select: { id: true, publishedAt: true, deadlineAt: true, deadlineDurationMinutes: true },
   });
   if (!task) return { error: "Tugas tidak ditemukan atau belum tersedia.", statusCode: 404 };
 
@@ -116,7 +118,11 @@ export async function submitPrismaTask(userId: string, taskId: string, answer: u
   });
   if (current?.submittedAt) return { error: "Tugas ini sudah dikumpulkan.", statusCode: 409 };
 
-  const late = Boolean(task.deadlineAt && task.deadlineAt.getTime() < Date.now());
+  const effectiveDeadline = task.deadlineAt ||
+    (task.publishedAt && task.deadlineDurationMinutes
+      ? new Date(task.publishedAt.getTime() + task.deadlineDurationMinutes * 60_000)
+      : null);
+  const late = Boolean(effectiveDeadline && effectiveDeadline.getTime() < Date.now());
   try {
     const submission = await prisma.tugasSubmission.create({
       data: {
@@ -197,22 +203,28 @@ export async function getPrismaStudentAssessments(userId: string) {
     orderBy: { publishedAt: "asc" },
   });
   const now = Date.now();
-  return rows.map((row) => ({
-    id: row.id,
-    judul: row.judul,
-    mataPelajaran: row.mapel?.nama || "—",
-    tanggal: (row.publishedAt || row.createdAt).toISOString(),
-    durasiMenit: row.durasiMenit,
-    jumlahSoal: row._count.soal,
-    status: row.publishedAt && row.publishedAt.getTime() <= now && (!row.deadlineAt || row.deadlineAt.getTime() >= now)
-      ? "Tersedia"
-      : row.deadlineAt && row.deadlineAt.getTime() < now ? "Ditutup" : "Mendatang",
-    hasil: row.submission[0]?.submittedAt ? {
-      skor: row.submission[0].nilaiAkhir,
-      jumlahBenar: row.submission[0].jumlahBenar,
-      jumlahSoal: row.submission[0].jumlahSoal,
-    } : null,
-  }));
+  return rows.map((row) => {
+    const effectiveDeadline = row.deadlineAt ||
+      (row.publishedAt && row.deadlineDurationMinutes
+        ? new Date(row.publishedAt.getTime() + row.deadlineDurationMinutes * 60_000)
+        : null);
+    return {
+      id: row.id,
+      judul: row.judul,
+      mataPelajaran: row.mapel?.nama || "—",
+      tanggal: (row.publishedAt || row.createdAt).toISOString(),
+      durasiMenit: row.durasiMenit,
+      jumlahSoal: row._count.soal,
+      status: row.publishedAt && row.publishedAt.getTime() <= now && (!effectiveDeadline || effectiveDeadline.getTime() >= now)
+        ? "Tersedia"
+        : effectiveDeadline && effectiveDeadline.getTime() < now ? "Ditutup" : "Mendatang",
+      hasil: row.submission[0]?.submittedAt ? {
+        skor: row.submission[0].nilaiAkhir,
+        jumlahBenar: row.submission[0].jumlahBenar,
+        jumlahSoal: row.submission[0].jumlahSoal,
+      } : null,
+    };
+  });
 }
 
 export async function getPrismaStudentAssessmentDetail(userId: string, assessmentId: string) {
@@ -236,9 +248,13 @@ export async function getPrismaStudentAssessmentDetail(userId: string, assessmen
   if (!assessment) return null;
 
   const now = new Date();
+  const effectiveDeadline = assessment.deadlineAt ||
+    (assessment.publishedAt && assessment.deadlineDurationMinutes
+      ? new Date(assessment.publishedAt.getTime() + assessment.deadlineDurationMinutes * 60_000)
+      : null);
   const available = assessment.status === StatusAsesmen.PROSES &&
     assessment.publishedAt !== null && assessment.publishedAt <= now &&
-    (!assessment.deadlineAt || assessment.deadlineAt >= now);
+    (!effectiveDeadline || effectiveDeadline >= now);
   const info = {
     id: assessment.id,
     judul: assessment.judul,
@@ -278,7 +294,7 @@ export async function getPrismaStudentAssessmentDetail(userId: string, assessmen
   if (!available) {
     return {
       ujian: info,
-      status: assessment.deadlineAt && assessment.deadlineAt < now ? "Ditutup" : "Mendatang",
+      status: effectiveDeadline && effectiveDeadline < now ? "Ditutup" : "Mendatang",
       sudahDikerjakan: false,
       hasil: null,
       soal: [],

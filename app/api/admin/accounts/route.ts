@@ -25,7 +25,7 @@ export async function GET() {
   if (auth.response) return auth.response;
 
   const users = await prisma.user.findMany({
-    where: auth.user.role === "admin" ? { role: { in: [Role.SISWA, Role.GURU] } } : {},
+    where: { role: { in: [Role.SISWA, Role.GURU] } },
     select: {
       id: true,
       nama: true,
