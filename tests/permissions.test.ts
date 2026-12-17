@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canManageAccountRole, canManageLearningContent, canManageSchoolStructure } from "../lib/permissions";
 import { homePathForRole } from "../lib/rolePaths";
-import { loginGroupForRole } from "../lib/loginRoles";
+import { adminRoleForUsername, loginGroupForRole } from "../lib/loginRoles";
 import { isMissingTableError } from "../lib/db";
 import { RESOURCES } from "../lib/resources";
 
@@ -64,6 +64,15 @@ test("Pilihan Admin mencakup empat role administrasi", () => {
   assert.equal(loginGroupForRole("GURU"), "guru");
   assert.equal(loginGroupForRole("SISWA"), "siswa");
   assert.equal(loginGroupForRole("unknown"), null);
+});
+
+test("Username staf administrasi dipetakan ke role privat yang sesuai", () => {
+  assert.equal(adminRoleForUsername("admin"), "ADMIN");
+  assert.equal(adminRoleForUsername("superadmin"), "SUPER_ADMIN");
+  assert.equal(adminRoleForUsername("kepsek"), "KEPSEK");
+  assert.equal(adminRoleForUsername("kurikulum"), "KURIKULUM");
+  assert.equal(adminRoleForUsername(" admin "), "ADMIN");
+  assert.equal(adminRoleForUsername("unknown"), null);
 });
 
 test("Login dapat membedakan tabel legacy yang tidak tersedia dari error database lain", () => {

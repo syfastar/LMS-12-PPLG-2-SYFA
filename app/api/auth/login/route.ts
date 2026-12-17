@@ -4,7 +4,7 @@ import { isMissingTableError, queryOne } from "@/lib/db";
 import { verifyPassword, hashPassword } from "@/lib/password";
 import { COOKIE, createSessionToken, sessionCookieOptions } from "@/lib/session";
 import { homePathForRole } from "@/lib/rolePaths";
-import { loginGroupForRole, type LoginGroup } from "@/lib/loginRoles";
+import { adminRoleForUsername, loginGroupForRole, type LoginGroup } from "@/lib/loginRoles";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +50,7 @@ export async function POST(request) {
       "siswa",
     );
     const normalizedIdentifier = identifier.toLowerCase();
-    const account = await prisma.user.findFirst({
+    let account = await prisma.user.findFirst({
       where: accountType === "admin"
         ? {
             OR: [
@@ -63,6 +63,15 @@ export async function POST(request) {
           : { nip: identifier },
       select: { id: true, password: true, role: true, status: true, passwordSementara: true },
     });
+    const adminRoleAlias = accountType === "admin" ? adminRoleForUsername(normalizedIdentifier) : null;
+    if (!account && adminRoleAlias) {
+      const accountsForRole = await prisma.user.findMany({
+        where: { role: adminRoleAlias },
+        select: { id: true, password: true, role: true, status: true, passwordSementara: true },
+        take: 2,
+      });
+      if (accountsForRole.length === 1) account = accountsForRole[0];
+    }
 
     // keduanya selalu dicek supaya waktu respons tidak membocorkan akun mana yang ada
     const staffPasswordOk = verifyPassword(password, staff ? staff.password_hash : DUMMY_HASH);
