@@ -24,6 +24,8 @@ export default function PrismaContentLibrary({
   const [targetIds, setTargetIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [deleteAllOpen, setDeleteAllOpen] = useState(false);
+  const [deleteAllText, setDeleteAllText] = useState("");
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -75,11 +77,39 @@ export default function PrismaContentLibrary({
     router.refresh();
   }
 
+  async function deleteAll() {
+    const phrase = `HAPUS SEMUA ${resource.toUpperCase()}`;
+    if (deleteAllText !== phrase) return;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/content/${resource}/bulk?confirmation=${encodeURIComponent(deleteAllText)}`, { method: "DELETE" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Konten gagal dihapus.");
+      setDeleteAllOpen(false);
+      setDeleteAllText("");
+      router.refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Konten gagal dihapus.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <main className="space-y-5 p-4 sm:p-6 md:p-8">
       <header className="rounded-2xl border border-brand/10 bg-gradient-to-br from-white via-white to-brand-light/50 p-5 shadow-sm sm:p-7">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">Ruang pembelajaran</p>
-        <h1 className="mt-2 text-2xl font-semibold">{title}</h1>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">Ruang pembelajaran</p>
+            <h1 className="mt-2 text-2xl font-semibold">{title}</h1>
+          </div>
+          {!!rows.length && (
+            <button type="button" onClick={() => setDeleteAllOpen(true)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
+              Hapus semua {resource}
+            </button>
+          )}
+        </div>
       </header>
       <section className="space-y-4">
         <label className="block sm:max-w-md">
@@ -140,6 +170,28 @@ export default function PrismaContentLibrary({
               <button disabled={saving} className="rounded-lg bg-brand px-4 py-2 text-sm text-white">{saving ? "Menyimpan..." : "Simpan"}</button>
             </div>
           </form>
+        </div>
+      )}
+      {deleteAllOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <button type="button" aria-label="Tutup konfirmasi" onClick={() => setDeleteAllOpen(false)} className="absolute inset-0 bg-black/50" />
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-all-content-title" className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 id="delete-all-content-title" className="text-lg font-semibold">Konfirmasi hapus massal</h2>
+            <p className="mt-3 text-sm text-red-700">
+              Semua {resource} milik akun ini beserta lampiran, target kelas, akses siswa, percobaan, dan jawaban terkait akan dihapus.
+            </p>
+            <label className="mt-4 block text-sm">
+              Ketik <strong>HAPUS SEMUA {resource.toUpperCase()}</strong>
+              <input value={deleteAllText} onChange={(event) => setDeleteAllText(event.target.value)} className="mt-2 w-full rounded-lg border px-3 py-2.5" />
+            </label>
+            {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setDeleteAllOpen(false)} className="rounded-lg border px-4 py-2 text-sm">Batal</button>
+              <button type="button" disabled={saving || deleteAllText !== `HAPUS SEMUA ${resource.toUpperCase()}`} onClick={deleteAll} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40">
+                {saving ? "Menghapus..." : "Hapus semua"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </main>

@@ -46,6 +46,8 @@ export default function PrismaClassManager({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [deleteAllOpen, setDeleteAllOpen] = useState(false);
+  const [deleteAllText, setDeleteAllText] = useState("");
 
   const visibleClasses = classes.filter((item) =>
     [item.judul, item.referenceLabel, item.jenjang, item.jurusan, item.rombel]
@@ -135,6 +137,24 @@ export default function PrismaClassManager({
     }
   }
 
+  async function deleteAllClasses() {
+    if (deleteAllText !== "HAPUS SEMUA KELAS") return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await postAction({ action: "delete-all-classes", confirmation: deleteAllText });
+      await refreshClasses();
+      setDeleteAllOpen(false);
+      setDeleteAllText("");
+      setMessage(`${result.deleted} kelas berhasil dihapus.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Kelas gagal dihapus.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function exportClasses() {
     downloadCsv(
       "daftar-kelas.csv",
@@ -159,9 +179,16 @@ export default function PrismaClassManager({
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Kelas Pembelajaran</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">Lihat dan kelola kelas yang benar-benar digunakan siswa dan guru.</p>
         </div>
-        <Link href={`${basePath}/buat-kelas`} className="w-fit rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-dark">
-          Buat Kelas dari Rombel
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`${basePath}/buat-kelas`} className="w-fit rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-dark">
+            Buat Kelas dari Rombel
+          </Link>
+          {!!classes.length && (
+            <button type="button" onClick={() => setDeleteAllOpen(true)} className="rounded-lg border border-red-300 px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-800">
+              Hapus semua kelas
+            </button>
+          )}
+        </div>
       </header>
 
       <section className="grid gap-3 sm:grid-cols-3">
@@ -271,6 +298,28 @@ export default function PrismaClassManager({
           </div>
         )}
       </section>
+      {deleteAllOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <button type="button" aria-label="Tutup konfirmasi" onClick={() => setDeleteAllOpen(false)} className="absolute inset-0 bg-black/50" />
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-all-classes-title" className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-800">
+            <h2 id="delete-all-classes-title" className="text-lg font-semibold">Konfirmasi hapus massal</h2>
+            <p className="mt-3 text-sm text-red-700">
+              Semua kelas pembelajaran akan dihapus beserta relasi siswa, penugasan guru/mapel, pengumuman, dan target materi/tugas/asesmen.
+            </p>
+            <label className="mt-4 block text-sm">
+              Ketik <strong>HAPUS SEMUA KELAS</strong>
+              <input value={deleteAllText} onChange={(event) => setDeleteAllText(event.target.value)} className="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+            </label>
+            {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setDeleteAllOpen(false)} className="rounded-lg border px-4 py-2 text-sm dark:border-gray-600">Batal</button>
+              <button type="button" disabled={busy || deleteAllText !== "HAPUS SEMUA KELAS"} onClick={deleteAllClasses} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40">
+                {busy ? "Menghapus..." : "Hapus semua"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

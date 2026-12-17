@@ -65,6 +65,8 @@ export default function AccountsManager({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showCredentials, setShowCredentials] = useState(false);
   const [importing, setImporting] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
@@ -219,16 +221,16 @@ export default function AccountsManager({
   function downloadCredentials() {
     downloadCsv(
       `akun-${credentialRole.toLowerCase()}-password-awal.csv`,
-      ["Baris", "Nama", "Email", credentialRole === "SISWA" ? "NIS" : "NIP", "Kelas/Rombel", "Password awal"],
-      credentials.map((item) => [item.row, item.nama, item.email, item.nis || item.nip || "", item.kelasRombel || "", item.password]),
+      ["Baris", "Nama", credentialRole === "SISWA" ? "NIS" : "NIP", "Kelas/Rombel", "Password awal"],
+      credentials.map((item) => [item.row, item.nama, item.nis || item.nip || "", item.kelasRombel || "", item.password]),
     );
   }
 
   function downloadAccountList() {
     downloadCsv(
       "daftar-akun.csv",
-      ["Nama", "Email", "Role", "NIS", "NIP", "Kelas/Rombel", "Status", "Dibuat"],
-      visibleUsers.map((item) => [item.nama, item.email, item.role, item.nis, item.nip, item.kelasReferensi?.label, item.status, item.createdAt]),
+      ["Nama", "Role", "NIS", "NIP", "Kelas/Rombel", "Status", "Dibuat"],
+      visibleUsers.map((item) => [item.nama, item.role, item.nis, item.nip, item.kelasReferensi?.label, item.status, item.createdAt]),
     );
   }
 
@@ -255,9 +257,6 @@ export default function AccountsManager({
             <form onSubmit={saveAccount} className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm">Nama
                 <input name="nama" defaultValue={editingAccount?.nama || ""} required maxLength={150} className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
-              </label>
-              <label className="text-sm">Email login
-                <input name="email" type="email" defaultValue={editingAccount?.email || ""} required maxLength={191} className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
               </label>
               {editingAccount ? (
                 <div className="text-sm">
@@ -377,11 +376,21 @@ export default function AccountsManager({
                   {!availableSubjects.length && <p className="text-xs text-amber-700">Tambahkan mata pelajaran terlebih dahulu.</p>}
                 </section>
               )}
-              {!editingAccount && <label className="text-sm">Password awal (minimal 12 karakter)
-                <input name="password" type="password" required minLength={12} maxLength={200} autoComplete="new-password" className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+              {!editingAccount && <label className="text-sm">Password awal / sementara (minimal 12 karakter)
+                <span className="mt-1 flex rounded-lg border bg-white dark:border-gray-600 dark:bg-gray-900">
+                  <input name="password" type={showPassword ? "text" : "password"} required minLength={12} maxLength={200} autoComplete="new-password" className="min-w-0 flex-1 rounded-l-lg px-3 py-2.5 outline-none" />
+                  <button type="button" onClick={() => setShowPassword((visible) => !visible)} className="px-3 text-sm text-gray-500" aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}>
+                    {showPassword ? "Sembunyikan" : "Tampilkan"}
+                  </button>
+                </span>
               </label>}
               {editingAccount && <label className="text-sm">Password baru (opsional)
-                <input name="password" type="password" minLength={12} maxLength={200} autoComplete="new-password" className="mt-1 w-full rounded-lg border bg-white px-3 py-2.5 dark:border-gray-600 dark:bg-gray-900" />
+                <span className="mt-1 flex rounded-lg border bg-white dark:border-gray-600 dark:bg-gray-900">
+                  <input name="password" type={showPassword ? "text" : "password"} minLength={12} maxLength={200} autoComplete="new-password" className="min-w-0 flex-1 rounded-l-lg px-3 py-2.5 outline-none" />
+                  <button type="button" onClick={() => setShowPassword((visible) => !visible)} className="px-3 text-sm text-gray-500" aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}>
+                    {showPassword ? "Sembunyikan" : "Tampilkan"}
+                  </button>
+                </span>
               </label>}
               {accountError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 sm:col-span-2">{accountError}</p>}
               <div className="flex justify-end gap-2 border-t pt-4 sm:col-span-2 dark:border-gray-700">
@@ -427,7 +436,7 @@ export default function AccountsManager({
           </button>
         </form>
         <p className="text-xs text-gray-500">
-          Header dikenali otomatis: <b>Nama, Email, {importRole === "SISWA" ? "NIS, Kelas/Rombel" : "NIP"}</b>.
+          Header dikenali otomatis: <b>Nama, {importRole === "SISWA" ? "NIS, Kelas/Rombel" : "NIP"}</b>.
           NIS/NIP sebaiknya diformat sebagai teks supaya angka nol di depan tidak terhapus. Duplikat dilewati.
           Untuk Siswa, kolom Kelas/Rombel berisi nama rombel yang terdaftar.
           Password acak ditampilkan satu kali setelah akun berhasil dibuat.
@@ -447,11 +456,14 @@ export default function AccountsManager({
               <button type="button" onClick={downloadCredentials} className="rounded-lg border border-amber-500 px-3 py-2 text-sm font-medium text-amber-950">
                 Unduh kredensial CSV
               </button>
+              <button type="button" onClick={() => setShowCredentials((visible) => !visible)} className="rounded-lg border border-amber-500 px-3 py-2 text-sm font-medium text-amber-950">
+                {showCredentials ? "Sembunyikan password" : "Tampilkan password"}
+              </button>
             </div>
             <div className="max-h-72 overflow-auto rounded border bg-white">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-gray-50"><tr><th className="p-2">Nama</th><th className="p-2">Email</th><th className="p-2">{credentialRole === "SISWA" ? "NIS" : "NIP"}</th><th className="p-2">Kelas/Rombel</th><th className="p-2">Password awal</th></tr></thead>
-                <tbody>{credentials.map((item) => <tr key={`${item.row}-${item.email}`} className="border-t"><td className="p-2">{item.nama}</td><td className="p-2">{item.email}</td><td className="p-2">{item.nis || item.nip}</td><td className="p-2">{item.kelasRombel || "—"}</td><td className="p-2 font-mono">{item.password}</td></tr>)}</tbody>
+                <thead className="sticky top-0 bg-gray-50"><tr><th className="p-2">Nama</th><th className="p-2">{credentialRole === "SISWA" ? "NIS" : "NIP"}</th><th className="p-2">Kelas/Rombel</th><th className="p-2">Password awal</th></tr></thead>
+                <tbody>{credentials.map((item) => <tr key={`${item.row}-${item.nis || item.nip}`} className="border-t"><td className="p-2">{item.nama}</td><td className="p-2">{item.nis || item.nip}</td><td className="p-2">{item.kelasRombel || "—"}</td><td className="p-2 font-mono">{showCredentials ? item.password : "••••••••••••"}</td></tr>)}</tbody>
               </table>
             </div>
           </div>
@@ -495,13 +507,12 @@ export default function AccountsManager({
         </div>
         <table className="w-full min-w-[850px] text-left text-sm">
           <thead className="bg-gray-50 text-xs text-gray-500">
-            <tr><th className="p-3">Nama</th><th className="p-3">Email</th><th className="p-3">NIS/NIP</th><th className="p-3">Kelas/Rombel</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Aksi</th></tr>
+            <tr><th className="p-3">Nama</th><th className="p-3">NIS/NIP</th><th className="p-3">Kelas/Rombel</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Aksi</th></tr>
           </thead>
           <tbody>
             {visibleUsers.map((account) => (
               <tr key={account.id} className="border-t">
                 <td className="p-3">{account.nama}</td>
-                <td className="p-3">{account.email}</td>
                 <td className="p-3">{account.nis || account.nip || "—"}</td>
                 <td className="p-3">{account.kelasReferensi?.label || [...new Set(account.kelasGuruMapel.map((item) => item.kelas.kelasReferensi?.label || item.kelas.judul))].join(", ") || "—"}</td>
                 <td className="p-3">{roleOptions.find(([value]) => value === account.role)?.[1] || account.role}</td>

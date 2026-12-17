@@ -27,7 +27,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const data = body as Record<string, unknown>;
   const role = typeof data.role === "string" ? data.role : undefined;
   const status = typeof data.status === "string" ? data.status : undefined;
-  const profileProvided = ["nama", "email", "nis", "nip", "jenisKelamin", "kelasReferensiId", "teacherAssignments", "password"]
+  const profileProvided = ["nama", "nis", "nip", "jenisKelamin", "kelasReferensiId", "teacherAssignments", "password"]
     .some((key) => Object.prototype.hasOwnProperty.call(data, key));
   const nama = typeof data.nama === "string" ? data.nama.trim() : "";
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
@@ -43,8 +43,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (actor.role === "admin" && role) {
     return NextResponse.json({ error: "Admin tidak dapat mengubah role akun." }, { status: 403 });
   }
-  if (profileProvided && (!nama || nama.length > 150 || !emailPattern.test(email) || email.length > 191)) {
-    return NextResponse.json({ error: "Nama atau email tidak valid." }, { status: 400 });
+  if (profileProvided && (!nama || nama.length > 150)) {
+    return NextResponse.json({ error: "Nama tidak valid." }, { status: 400 });
   }
   if (parsedAssignments.error) {
     return NextResponse.json({ error: parsedAssignments.error }, { status: 400 });
@@ -134,7 +134,6 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           updateData.kelasReferensiId = null;
         }
         updateData.nama = nama;
-        updateData.email = email;
         if (jenisKelamin) updateData.jenisKelamin = jenisKelamin;
         if (nextRole === Role.GURU && parsedAssignments.assignments) {
           const assignments = parsedAssignments.assignments;

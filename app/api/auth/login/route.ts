@@ -51,15 +51,17 @@ export async function POST(request) {
     );
     const normalizedIdentifier = identifier.toLowerCase();
     const account = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: normalizedIdentifier },
-          ...(normalizedIdentifier.includes("@") ? [] : [{ email: `${normalizedIdentifier}@lumina.local` }]),
-          { nis: identifier },
-          { nip: identifier },
-        ],
-      },
-      select: { id: true, password: true, role: true, status: true },
+      where: accountType === "admin"
+        ? {
+            OR: [
+              { email: normalizedIdentifier },
+              ...(normalizedIdentifier.includes("@") ? [] : [{ email: `${normalizedIdentifier}@lumina.local` }]),
+            ],
+          }
+        : accountType === "siswa"
+          ? { nis: identifier }
+          : { nip: identifier },
+      select: { id: true, password: true, role: true, status: true, passwordSementara: true },
     });
 
     // keduanya selalu dicek supaya waktu respons tidak membocorkan akun mana yang ada
@@ -90,7 +92,7 @@ export async function POST(request) {
       }
       role = account.role.toLowerCase();
       id = account.id;
-      redirect = homePathForRole(account.role);
+      redirect = account.passwordSementara ? "/ganti-password" : homePathForRole(account.role);
     } else {
       return NextResponse.json({ error: "NIS, NIP/email, atau password salah." }, { status: 401 });
     }

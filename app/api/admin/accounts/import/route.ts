@@ -12,7 +12,6 @@ export const dynamic = "force-dynamic";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const accountHeaders = {
   nama: ["nama", "nama lengkap", "nama siswa", "nama guru", "name"],
-  email: ["email", "email login", "email siswa", "email guru"],
   nis: ["nis", "nomor induk siswa"],
   nip: ["nip", "nomor induk pegawai", "nomor induk pegawai negeri"],
   kelasRombel: ["kelas/rombel", "kelas rombel", "rombel", "kelas pembelajaran"],
@@ -75,16 +74,16 @@ export async function POST(request: Request) {
 
     for (const row of rows) {
       const nama = row.values.nama || "";
-      const email = (row.values.email || "").toLowerCase();
       const nis = roleValue === "SISWA" ? row.values.nis || "" : "";
       const nip = roleValue === "GURU" ? row.values.nip || "" : "";
+      const email = roleValue === "SISWA"
+        ? `${nis.toLowerCase()}@lumina.local`
+        : `${nip.toLowerCase()}@lumina.local`;
       const rombelInput = roleValue === "SISWA" ? (row.values.kelasRombel || "").trim() : "";
       const selectedRombel = rombelInput ? rombelByValue.get(rombelInput.toLocaleLowerCase("id-ID")) : undefined;
 
       if (!nama || nama.length > 150) {
         issues.push({ row: row.rowNumber, reason: "Nama wajib diisi (maksimal 150 karakter)." });
-      } else if (!emailPattern.test(email) || email.length > 191) {
-        issues.push({ row: row.rowNumber, reason: "Email tidak valid." });
       } else if (roleValue === "SISWA" && (!nis || nis.length > 191)) {
         issues.push({ row: row.rowNumber, reason: "NIS wajib diisi (maksimal 191 karakter)." });
       } else if (roleValue === "SISWA" && !rombelInput) {

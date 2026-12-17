@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   }
   const data = body as Record<string, unknown>;
   const nama = typeof data.nama === "string" ? data.nama.trim() : "";
-  const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
+  const submittedEmail = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   const password = typeof data.password === "string" ? data.password : "";
   const role = typeof data.role === "string" ? data.role : "";
   const nis = typeof data.nis === "string" ? data.nis.trim() : "";
@@ -74,11 +74,11 @@ export async function POST(request: Request) {
   if (!nama || nama.length > 150) {
     return NextResponse.json({ error: "Nama wajib diisi (maksimal 150 karakter)." }, { status: 400 });
   }
-  if (!emailPattern.test(email) || email.length > 191) {
-    return NextResponse.json({ error: "Format email tidak valid." }, { status: 400 });
-  }
   if (!roles.has(role)) {
     return NextResponse.json({ error: "Role tidak valid." }, { status: 400 });
+  }
+  if (submittedEmail && (!emailPattern.test(submittedEmail) || submittedEmail.length > 191)) {
+    return NextResponse.json({ error: "Format email tidak valid." }, { status: 400 });
   }
   if (!canManageAccountRole(auth.user.role, role)) {
     return NextResponse.json({ error: "Admin hanya dapat membuat akun Siswa atau Guru." }, { status: 403 });
@@ -107,6 +107,13 @@ export async function POST(request: Request) {
   if (role === Role.GURU && (!nip || nip.length > 30)) {
     return NextResponse.json({ error: "NIP wajib diisi untuk akun Guru (maksimal 30 karakter)." }, { status: 400 });
   }
+
+  const email = submittedEmail ||
+    (role === Role.GURU
+      ? `${nip.toLowerCase()}@lumina.local`
+      : role === Role.SISWA
+        ? `${nis.toLowerCase()}@lumina.local`
+        : `${nama.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "staf"}@lumina.local`);
 
   try {
     const user = await prisma.$transaction(async (tx) => {
@@ -137,7 +144,7 @@ export async function POST(request: Request) {
           ...(nis ? { nis } : {}),
           ...(role === Role.GURU ? { nip } : {}),
           ...(role === Role.SISWA ? { kelasReferensiId } : {}),
-          passwordSementara: false,
+          passwordSementara: true,
         },
         select: { id: true },
       });

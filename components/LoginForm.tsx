@@ -15,6 +15,7 @@ export default function LoginForm({ showDemo = false }) {
   const [accountType, setAccountType] = useState("siswa");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -99,7 +100,7 @@ export default function LoginForm({ showDemo = false }) {
           <form onSubmit={handleSubmit} className="bg-white rounded-xl border p-5 space-y-4">
             <div>
               <label className="block text-sm text-gray-600 mb-1" htmlFor="login-identifier">
-                {accountType === "siswa" ? "NIS" : accountType === "guru" ? "NIP / Email" : "Username / Email"}
+                {accountType === "siswa" ? "NIS" : accountType === "guru" ? "NIP" : "Username / Email"}
               </label>
               <input
                 id="login-identifier"
@@ -107,22 +108,27 @@ export default function LoginForm({ showDemo = false }) {
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 autoComplete="username"
-                placeholder={accountType === "siswa" ? "Masukkan NIS" : accountType === "guru" ? "Masukkan NIP atau email" : "Masukkan username atau email"}
+                placeholder={accountType === "siswa" ? "Masukkan NIS" : accountType === "guru" ? "Masukkan NIP" : "Masukkan username atau email"}
                 autoFocus
                 required
               />
             </div>
             <div>
               <label className="block text-sm text-gray-600 mb-1" htmlFor="login-password">Password</label>
-              <input
-                id="login-password"
-                type="password"
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-              />
+              <div className="flex rounded-lg border focus-within:border-brand">
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  className="min-w-0 flex-1 rounded-l-lg px-3 py-2 text-sm outline-none"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+                <button type="button" onClick={() => setShowPassword((visible) => !visible)} className="px-3 text-sm text-gray-500" aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}>
+                  {showPassword ? "Sembunyikan" : "Tampilkan"}
+                </button>
+              </div>
             </div>
 
             {error && <p className="text-sm text-status-pending">{error}</p>}

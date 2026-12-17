@@ -79,15 +79,30 @@ export async function DELETE(_request: Request, context: { params: Promise<{ res
     if (resource === "materi") {
       const current = await prisma.materi.findFirst({ where: { id, guruId: auth.user.id }, select: { id: true } });
       if (!current) return NextResponse.json({ error: "Materi tidak ditemukan." }, { status: 404 });
-      await prisma.materi.delete({ where: { id } });
+      await prisma.$transaction([
+        prisma.siswaMateriAccess.deleteMany({ where: { materiId: id } }),
+        prisma.materiKelas.deleteMany({ where: { materiId: id } }),
+        prisma.materi.delete({ where: { id } }),
+      ]);
     } else if (resource === "tugas") {
       const current = await prisma.tugas.findFirst({ where: { id, guruId: auth.user.id }, select: { id: true } });
       if (!current) return NextResponse.json({ error: "Tugas tidak ditemukan." }, { status: 404 });
-      await prisma.tugas.delete({ where: { id } });
+      await prisma.$transaction([
+        prisma.tugasSubmission.deleteMany({ where: { tugasId: id } }),
+        prisma.siswaTugasAccess.deleteMany({ where: { tugasId: id } }),
+        prisma.tugasKelas.deleteMany({ where: { tugasId: id } }),
+        prisma.lampiranTugas.deleteMany({ where: { tugasId: id } }),
+        prisma.tugas.delete({ where: { id } }),
+      ]);
     } else {
       const current = await prisma.asesmen.findFirst({ where: { id, guruId: auth.user.id }, select: { id: true } });
       if (!current) return NextResponse.json({ error: "Asesmen tidak ditemukan." }, { status: 404 });
-      await prisma.asesmen.delete({ where: { id } });
+      await prisma.$transaction([
+        prisma.submission.deleteMany({ where: { asesmenId: id } }),
+        prisma.siswaAsesmenAccess.deleteMany({ where: { asesmenId: id } }),
+        prisma.asesmenKelas.deleteMany({ where: { asesmenId: id } }),
+        prisma.asesmen.delete({ where: { id } }),
+      ]);
     }
     return NextResponse.json({ ok: true });
   } catch (error) {

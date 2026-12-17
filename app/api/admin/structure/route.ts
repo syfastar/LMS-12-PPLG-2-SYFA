@@ -288,6 +288,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ deleted: true });
     }
 
+    if (action === "delete-all-classes") {
+      if (data.confirmation !== "HAPUS SEMUA KELAS") {
+        return NextResponse.json({ error: "Ketik HAPUS SEMUA KELAS untuk melanjutkan." }, { status: 400 });
+      }
+      const deleted = await prisma.$transaction(async (tx) => {
+        await tx.kelasSiswa.deleteMany();
+        await tx.kelasGuruMapel.deleteMany();
+        await tx.pengumuman.deleteMany();
+        await tx.asesmenKelas.deleteMany();
+        await tx.materiKelas.deleteMany();
+        await tx.tugasKelas.deleteMany();
+        return tx.kelas.deleteMany();
+      });
+      return NextResponse.json({ deleted: deleted.count });
+    }
+
     if (action === "create-subject") {
       const nama = typeof data.nama === "string" ? data.nama.trim() : "";
       if (!nama || nama.length > 150) return NextResponse.json({ error: "Nama mapel wajib diisi (maksimal 150 karakter)." }, { status: 400 });
